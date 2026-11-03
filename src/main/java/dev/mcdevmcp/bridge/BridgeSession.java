@@ -162,7 +162,6 @@ public final class BridgeSession implements AutoCloseable {
         return Optional.ofNullable(lastSessionInfo);
     }
 
-    @SuppressWarnings("preview")
     public SessionInfo probe(int port) throws IOException, InterruptedException {
         int explicit = requireExplicitPort(port);
         try (var scope = StructuredTaskScope.open(StructuredTaskScope.Joiner.<SessionInfo>anySuccessfulOrThrow(), config -> config.withName("debugbridge-probe").withTimeout(PROBE_TIMEOUT))) {

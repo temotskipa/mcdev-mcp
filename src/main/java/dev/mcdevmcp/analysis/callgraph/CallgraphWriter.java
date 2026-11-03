@@ -7,7 +7,7 @@ import dev.mcdevmcp.storage.callgraph.CallgraphEdgeKind;
 
 import java.util.Objects;
 
-final class CallgraphWriter {
+value class CallgraphWriter {
     private final PublicationHook beforePublication;
 
     CallgraphWriter() {

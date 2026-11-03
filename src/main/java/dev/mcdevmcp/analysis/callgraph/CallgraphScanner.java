@@ -1,5 +1,7 @@
 package dev.mcdevmcp.analysis.callgraph;
 
+import dev.mcdevmcp.analysis.callgraph.CallgraphWriter.BatchSource;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -14,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-public final class CallgraphScanner {
+public value class CallgraphScanner {
     static final int MAXIMUM_CLASS_BYTES = 16 * 1024 * 1024;
     private static final int MAX_BATCH_WINDOW = 256;
     private static final long MAXIMUM_IN_FLIGHT_CLASS_BYTES = 64L * 1024 * 1024;
@@ -78,7 +80,6 @@ public final class CallgraphScanner {
         return threads >= MAX_BATCH_WINDOW / 2 ? MAX_BATCH_WINDOW : Math.max(1, threads * 2);
     }
 
-    @SuppressWarnings("preview")
     public CallgraphSummary scan(CallgraphRequest request) throws IOException {
         Objects.requireNonNull(request, "request");
         long started = System.nanoTime();
@@ -128,8 +129,7 @@ public final class CallgraphScanner {
         }
     }
 
-    @SuppressWarnings("preview")
-    private static final class OrderedBatchSource implements CallgraphWriter.BatchSource {
+    private static final class OrderedBatchSource implements BatchSource {
         private final ZipFile jar;
         private final List<String> entries;
         private final StructuredTaskScope<Object, Void, ExecutionException> scope;
@@ -144,7 +144,6 @@ public final class CallgraphScanner {
         private int lastReportedPercent = -1;
         private long inFlightClassBytes;
 
-        @SuppressWarnings("preview")
         private OrderedBatchSource(ZipFile jar, List<String> entries, StructuredTaskScope<Object, Void, ExecutionException> scope, CallgraphRequest request) {
             this.jar = jar;
             this.entries = entries;
@@ -221,7 +220,6 @@ public final class CallgraphScanner {
             futures.forEach(pending -> pending.future().cancel(true));
         }
 
-        @SuppressWarnings("preview")
         private void fillWindow() throws IOException, InterruptedException {
             while (futures.size() < window && submitted < entries.size()) {
                 request.cancellation().throwIfCancelled();

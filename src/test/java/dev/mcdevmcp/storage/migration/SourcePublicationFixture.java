@@ -1,8 +1,8 @@
 package dev.mcdevmcp.storage.migration;
 
 import dev.mcdevmcp.storage.PlatformPaths;
-import dev.mcdevmcp.storage.symbols.SymbolIndexFixture;
 import dev.mcdevmcp.storage.model.MinecraftVersion;
+import dev.mcdevmcp.storage.symbols.SymbolIndexFixture;
 import dev.mcdevmcp.support.Cancellation;
 
 import java.nio.file.Files;

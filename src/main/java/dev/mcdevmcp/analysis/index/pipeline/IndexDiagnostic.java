@@ -2,13 +2,13 @@ package dev.mcdevmcp.analysis.index.pipeline;
 
 import dev.mcdevmcp.analysis.index.SourceRoot;
 
-import javax.tools.Diagnostic;
+import javax.tools.Diagnostic.Kind;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.Objects;
 import java.util.Optional;
 
-value record IndexDiagnostic(Diagnostic.Kind kind, Optional<SourceRoot> sourceRoot, Path sourcePath, long startOffset, long endOffset, long line, long column, String code, String message) {
+value record IndexDiagnostic(Kind kind, Optional<SourceRoot> sourceRoot, Path sourcePath, long startOffset, long endOffset, long line, long column, String code, String message) {
     static final Comparator<IndexDiagnostic> ORDERING = IndexDiagnostic::compare;
 
     IndexDiagnostic {

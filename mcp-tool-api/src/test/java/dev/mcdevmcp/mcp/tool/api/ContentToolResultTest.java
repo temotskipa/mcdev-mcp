@@ -1,6 +1,8 @@
 package dev.mcdevmcp.mcp.tool.api;
 
-import io.modelcontextprotocol.spec.McpSchema;
+import io.modelcontextprotocol.spec.McpSchema.Content;
+import io.modelcontextprotocol.spec.McpSchema.ImageContent;
+import io.modelcontextprotocol.spec.McpSchema.TextContent;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -15,16 +17,16 @@ class ContentToolResultTest {
         ToolResult<Void> text = ToolResult.text("hello");
         ToolResult<Void> error = ToolResult.error("failed");
 
-        assertEquals("hello", assertInstanceOf(McpSchema.TextContent.class, text.content().getFirst()).text());
-        assertEquals("failed", assertInstanceOf(McpSchema.TextContent.class, error.content().getFirst()).text());
+        assertEquals("hello", assertInstanceOf(TextContent.class, text.content().getFirst()).text());
+        assertEquals("failed", assertInstanceOf(TextContent.class, error.content().getFirst()).text());
         assertFalse(text.isError());
         assertTrue(error.isError());
     }
 
     @Test
     void acceptsAConcreteSdkContentSubtypeListAndPreservesElementIdentity() {
-        McpSchema.ImageContent image = McpSchema.ImageContent.builder("aW1hZ2U=", "image/png").build();
-        List<McpSchema.ImageContent> images = List.of(image);
+        ImageContent image = ImageContent.builder("aW1hZ2U=", "image/png").build();
+        List<ImageContent> images = List.of(image);
 
         ToolResult<Void> result = ToolResult.content(images, false);
 
@@ -34,8 +36,8 @@ class ContentToolResultTest {
 
     @Test
     void defensivelyCopiesContentAndRejectsNullListsOrElements() {
-        McpSchema.TextContent text = McpSchema.TextContent.builder("hello").build();
-        List<McpSchema.Content> source = new ArrayList<>(List.of(text));
+        TextContent text = TextContent.builder("hello").build();
+        List<Content> source = new ArrayList<>(List.of(text));
         ContentToolResult<Void> result = new ContentToolResult<>(source, false);
         source.clear();
 

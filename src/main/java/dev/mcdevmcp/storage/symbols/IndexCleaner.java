@@ -10,7 +10,7 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.List;
 import java.util.Objects;
 
-public final class IndexCleaner {
+public value class IndexCleaner {
     private static final List<String> SUPERSEDED_DATABASE_FILES = List.of("symbols.mv.db", "symbols.mv.db.bak", "symbols.mv.db.lock", "symbols.trace.db");
     private final PlatformPaths paths;
     private final IndexFileOperations files;

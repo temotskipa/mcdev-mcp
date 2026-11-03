@@ -134,6 +134,14 @@ value class RuntimeToolSupport {
         target.repeat("  ", depth);
     }
 
+    private static ContentToolResult<Void> rendered(Supplier<ContentToolResult<Void>> renderer) {
+        try {
+            return renderer.get();
+        } catch (RuntimeException renderingFailure) {
+            return ToolResult.error(message(renderingFailure));
+        }
+    }
+
     ContentToolResult<Void> connect(ConnectArguments arguments) throws InterruptedException {
         Objects.requireNonNull(arguments, "arguments");
         if (arguments.reset()) {
@@ -228,14 +236,6 @@ value class RuntimeToolSupport {
 
     <T> T decode(BridgeEndpoint endpoint, Object result, JsonLogicalType<T> resultType) {
         return resultDecoder.decode(endpoint, result, resultType);
-    }
-
-    private static ContentToolResult<Void> rendered(Supplier<ContentToolResult<Void>> renderer) {
-        try {
-            return renderer.get();
-        } catch (RuntimeException renderingFailure) {
-            return ToolResult.error(message(renderingFailure));
-        }
     }
 
     private ContentToolResult<Void> connectFailure(Integer explicitPort, String failure) {

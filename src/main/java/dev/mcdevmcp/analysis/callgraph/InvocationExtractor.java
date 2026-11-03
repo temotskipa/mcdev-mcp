@@ -5,6 +5,7 @@ import dev.mcdevmcp.storage.callgraph.CallgraphEdgeKind;
 import dev.mcdevmcp.support.Cancellation;
 
 import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassFile.LineNumbersOption;
 import java.lang.classfile.CodeElement;
 import java.lang.classfile.Opcode;
 import java.lang.classfile.instruction.FieldInstruction;
@@ -20,7 +21,7 @@ import java.util.Set;
 final class InvocationExtractor {
     private static final Set<Opcode> ORDINARY_OPCODES = Set.of(Opcode.INVOKEVIRTUAL, Opcode.INVOKEINTERFACE, Opcode.INVOKESTATIC, Opcode.INVOKESPECIAL);
     private static final String LAMBDA_METAFACTORY = "java.lang.invoke.LambdaMetafactory";
-    private final ClassFile classFile = ClassFile.of(ClassFile.DebugElementsOption.DROP_DEBUG, ClassFile.LineNumbersOption.PASS_LINE_NUMBERS);
+    private final ClassFile classFile = ClassFile.of(ClassFile.DebugElementsOption.DROP_DEBUG, LineNumbersOption.PASS_LINE_NUMBERS);
 
     static Set<Opcode> ordinaryOpcodes() {
         return ORDINARY_OPCODES;

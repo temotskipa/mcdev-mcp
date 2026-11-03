@@ -4,15 +4,10 @@ import dev.mcdevmcp.mcp.tool.api.ContentToolResult;
 import dev.mcdevmcp.mcp.tool.api.ToolResult;
 import dev.mcdevmcp.storage.PlatformPaths;
 import dev.mcdevmcp.storage.callgraph.CallgraphRepository;
+import dev.mcdevmcp.storage.migration.VersionOperationLease;
+import dev.mcdevmcp.storage.model.*;
 import dev.mcdevmcp.storage.symbols.SymbolRepository;
 import dev.mcdevmcp.storage.symbols.VersionStateRepository;
-import dev.mcdevmcp.storage.migration.VersionOperationLease;
-import dev.mcdevmcp.storage.model.ClassSymbol;
-import dev.mcdevmcp.storage.model.MethodSymbol;
-import dev.mcdevmcp.storage.model.ParameterSymbol;
-import dev.mcdevmcp.storage.model.MinecraftVersion;
-import dev.mcdevmcp.storage.model.SourceNamespace;
-import dev.mcdevmcp.storage.model.VersionState;
 import dev.mcdevmcp.support.AppVersion;
 
 import javax.lang.model.element.Modifier;

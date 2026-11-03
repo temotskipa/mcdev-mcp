@@ -13,7 +13,7 @@ import java.util.Objects;
  * target exactly once. The endpoint/result-type association is selected by
  * server code; no peer-provided type metadata is consulted here.
  */
-public final class BridgeResultDecoder {
+public value class BridgeResultDecoder {
     private final McpJsonMapper mapper;
     private final JsonSchemaValidator validator;
 

@@ -2,10 +2,10 @@ package dev.mcdevmcp.bridge;
 
 import dev.mcdevmcp.support.JsonValues;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.LinkedHashMap;
-import java.util.Collections;
 
 public final class BridgePayloadValidator {
     public static final int MAXIMUM_PNG_BASE64_CHARACTERS = 7 * 1024 * 1024;

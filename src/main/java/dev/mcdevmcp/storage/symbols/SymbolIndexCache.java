@@ -29,6 +29,15 @@ final class SymbolIndexCache {
         return SHARED;
     }
 
+    private static SymbolIndex index(Path file) throws IOException {
+        SymbolIndexData data = SymbolIndexFiles.read(file);
+        try {
+            return SymbolIndex.of(data);
+        } catch (IllegalArgumentException exception) {
+            throw new IOException("Symbol index contains invalid rows: " + file, exception);
+        }
+    }
+
     SymbolIndex load(Path file) throws IOException {
         Path key = Objects.requireNonNull(file, "file").toAbsolutePath().normalize();
         lock.lock();
@@ -49,15 +58,6 @@ final class SymbolIndexCache {
             return index;
         } finally {
             lock.unlock();
-        }
-    }
-
-    private static SymbolIndex index(Path file) throws IOException {
-        SymbolIndexData data = SymbolIndexFiles.read(file);
-        try {
-            return SymbolIndex.of(data);
-        } catch (IllegalArgumentException exception) {
-            throw new IOException("Symbol index contains invalid rows: " + file, exception);
         }
     }
 

@@ -1,6 +1,7 @@
 package dev.mcdevmcp.tools.runtime;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonCreator.Mode;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.mcdevmcp.mcp.tool.api.InputProperty;
 
@@ -11,7 +12,7 @@ value record ChatHistoryArguments(@InputProperty(description = "Max messages ret
         }
     }
 
-    @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
+    @JsonCreator(mode = Mode.PROPERTIES)
     static ChatHistoryArguments fromJson(@JsonProperty("limit") Integer limit, @JsonProperty("includeJson") Boolean includeJson) {
         return new ChatHistoryArguments(limit, includeJson != null && includeJson);
     }

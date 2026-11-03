@@ -12,9 +12,10 @@ import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.server.McpAsyncServer;
 import io.modelcontextprotocol.server.McpAsyncServerExchange;
 import io.modelcontextprotocol.server.McpServer;
-import io.modelcontextprotocol.server.McpServerFeatures;
+import io.modelcontextprotocol.server.McpServerFeatures.AsyncResourceSpecification;
+import io.modelcontextprotocol.server.McpServerFeatures.AsyncToolSpecification;
 import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
-import io.modelcontextprotocol.spec.McpSchema;
+import io.modelcontextprotocol.spec.McpSchema.*;
 import reactor.core.publisher.Mono;
 
 import java.io.InputStream;
@@ -26,13 +27,14 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.*;
+import java.util.concurrent.StructuredTaskScope.Joiner;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiFunction;
 
 /**
  * The only production boundary that exposes Reactor types.
  */
-public final class McpSdkAdapter {
+public value class McpSdkAdapter {
     private static final Duration TRANSPORT_CLOSE_TIMEOUT = Duration.ofSeconds(10);
 
     private final McpJsonMapper mapper;
@@ -69,7 +71,7 @@ public final class McpSdkAdapter {
         var transport = stdioTransport(transportMapper, input, output, inputClosed);
         try {
             var adapter = new McpSdkAdapter(mapper, blockingExecutor);
-            McpAsyncServer server = McpServer.async(transport).jsonMapper(transportMapper).serverInfo(definition.name(), definition.version()).instructions(definition.instructions()).capabilities(McpSchema.ServerCapabilities.builder().resources(null, null).tools(null).build()).validateToolInputs(true).tools(adapter.tools(definition.tools())).resources(adapter.resources(definition.resources())).build();
+            McpAsyncServer server = McpServer.async(transport).jsonMapper(transportMapper).serverInfo(definition.name(), definition.version()).instructions(definition.instructions()).capabilities(ServerCapabilities.builder().resources(null, null).tools(null).build()).validateToolInputs(true).tools(adapter.tools(definition.tools())).resources(adapter.resources(definition.resources())).build();
             return new StdioServer(server, blockingExecutor, inputClosed, ownedRuntime);
         } catch (RuntimeException | Error exception) {
             try {
@@ -81,9 +83,8 @@ public final class McpSdkAdapter {
         }
     }
 
-    @SuppressWarnings("preview")
     private static void closeWithinTimeout(Runnable closeAction) {
-        try (var scope = StructuredTaskScope.open(StructuredTaskScope.Joiner.awaitAllSuccessfulOrThrow(), config -> config.withName("mcp-transport-close").withTimeout(TRANSPORT_CLOSE_TIMEOUT))) {
+        try (var scope = StructuredTaskScope.open(Joiner.awaitAllSuccessfulOrThrow(), config -> config.withName("mcp-transport-close").withTimeout(TRANSPORT_CLOSE_TIMEOUT))) {
             scope.fork(() -> {
                 closeAction.run();
                 return null;
@@ -105,38 +106,37 @@ public final class McpSdkAdapter {
         }
     }
 
-    List<McpServerFeatures.AsyncToolSpecification> tools(ToolCatalog catalog) {
+    List<AsyncToolSpecification> tools(ToolCatalog catalog) {
         return catalog.enabledDefinitions().stream().map(definition -> {
             var binding = Objects.requireNonNull(catalog.binding(definition.name()), "Tool binding: " + definition.name());
-            return McpServerFeatures.AsyncToolSpecification.builder().tool(toSdkTool(definition, binding)).callHandler(callHandler(definition, binding)).build();
+            return AsyncToolSpecification.builder().tool(toSdkTool(definition, binding)).callHandler(callHandler(definition, binding)).build();
         }).toList();
     }
 
-    List<McpServerFeatures.AsyncResourceSpecification> resources(ResourceCatalog catalog) {
-        return catalog.definitions().stream().map(definition -> new McpServerFeatures.AsyncResourceSpecification(McpSchema.Resource.builder(definition.uri().toString(), definition.name()).title(definition.title()).description(definition.description()).mimeType(definition.mimeType()).build(), (_, request) -> readResource(catalog, URI.create(request.uri())))).toList();
+    List<AsyncResourceSpecification> resources(ResourceCatalog catalog) {
+        return catalog.definitions().stream().map(definition -> new AsyncResourceSpecification(Resource.builder(definition.uri().toString(), definition.name()).title(definition.title()).description(definition.description()).mimeType(definition.mimeType()).build(), (_, request) -> readResource(catalog, URI.create(request.uri())))).toList();
     }
 
-    BiFunction<McpAsyncServerExchange, McpSchema.CallToolRequest, Mono<McpSchema.CallToolResult>> callHandler(ToolDefinition definition) {
+    BiFunction<McpAsyncServerExchange, CallToolRequest, Mono<CallToolResult>> callHandler(ToolDefinition definition) {
         ToolBinding<?> binding = Objects.requireNonNull(definition.binding(), "Tool definition has no direct handler: " + definition.name());
         return callHandler(definition, binding);
     }
 
-    private BiFunction<McpAsyncServerExchange, McpSchema.CallToolRequest, Mono<McpSchema.CallToolResult>> callHandler(ToolDefinition definition, ToolBinding<?> binding) {
+    private BiFunction<McpAsyncServerExchange, CallToolRequest, Mono<CallToolResult>> callHandler(ToolDefinition definition, ToolBinding<?> binding) {
         return (_, request) -> invoke(definition, binding, request);
     }
 
-    @SuppressWarnings("preview")
-    private Mono<McpSchema.ReadResourceResult> readResource(ResourceCatalog catalog, URI uri) {
+    private Mono<ReadResourceResult> readResource(ResourceCatalog catalog, URI uri) {
         return Mono.defer(() -> {
-            var result = new CompletableFuture<McpSchema.ReadResourceResult>();
+            var result = new CompletableFuture<ReadResourceResult>();
             Future<?> task;
             try {
                 task = blockingExecutor.submit(() -> {
-                    try (var scope = StructuredTaskScope.open(StructuredTaskScope.Joiner.<McpSchema.ReadResourceResult>anySuccessfulOrThrow(), config -> config.withName("mcp-resource-read"))) {
+                    try (var scope = StructuredTaskScope.open(Joiner.<ReadResourceResult>anySuccessfulOrThrow(), config -> config.withName("mcp-resource-read"))) {
                         scope.fork(() -> {
                             ResourceRead read = catalog.read(uri);
-                            var contents = McpSchema.TextResourceContents.builder(read.uri().toString(), read.text()).mimeType(read.mimeType()).build();
-                            return McpSchema.ReadResourceResult.builder(List.of(contents)).build();
+                            var contents = TextResourceContents.builder(read.uri().toString(), read.text()).mimeType(read.mimeType()).build();
+                            return ReadResourceResult.builder(List.of(contents)).build();
                         });
                         result.complete(scope.join());
                     } catch (ExecutionException exception) {
@@ -167,7 +167,7 @@ public final class McpSdkAdapter {
         });
     }
 
-    private Mono<McpSchema.CallToolResult> invoke(ToolDefinition definition, ToolBinding<?> binding, McpSchema.CallToolRequest request) {
+    private Mono<CallToolResult> invoke(ToolDefinition definition, ToolBinding<?> binding, CallToolRequest request) {
         return Mono.defer(() -> {
             var cancelled = new AtomicBoolean();
             CompletionStage<? extends ToolResult<?>> stage;
@@ -192,17 +192,17 @@ public final class McpSdkAdapter {
         });
     }
 
-    private McpSchema.Tool toSdkTool(ToolDefinition definition, ToolBinding<?> binding) {
-        var builder = McpSchema.Tool.builder(definition.name(), definition.inputSchema()).description(definition.description());
+    private Tool toSdkTool(ToolDefinition definition, ToolBinding<?> binding) {
+        var builder = Tool.builder(definition.name(), definition.inputSchema()).description(definition.description());
         binding.output().ifPresent(output -> builder.outputSchema(output.schema().value()));
         return builder.build();
     }
 
-    private McpSchema.CallToolResult toSdkResult(ToolResult<?> result) {
+    private CallToolResult toSdkResult(ToolResult<?> result) {
         return sdkResult(result, null);
     }
 
-    McpSchema.CallToolResult toSdkResult(ToolDefinition definition, ToolBinding<?> binding, ToolResult<?> result) {
+    CallToolResult toSdkResult(ToolDefinition definition, ToolBinding<?> binding, ToolResult<?> result) {
         Objects.requireNonNull(definition, "definition");
         Objects.requireNonNull(result, "result");
         Optional<?> structured = result.structuredValue();
@@ -212,12 +212,12 @@ public final class McpSdkAdapter {
         return sdkResult(result, structured.orElse(null));
     }
 
-    private McpSchema.CallToolResult sdkResult(ToolResult<?> result, Object structuredContent) {
+    private CallToolResult sdkResult(ToolResult<?> result, Object structuredContent) {
         Boolean isError = result.isError() ? Boolean.TRUE : null;
-        return new McpSchema.CallToolResult(result.content(), isError, structuredContent, null);
+        return new CallToolResult(result.content(), isError, structuredContent, null);
     }
 
-    private McpSchema.CallToolResult error(String name, Throwable exception) {
+    private CallToolResult error(String name, Throwable exception) {
         return toSdkResult(ToolResult.error(ToolCatalog.errorText(name, exception)));
     }
 }

@@ -1,11 +1,11 @@
 package dev.mcdevmcp.storage;
 
-import dev.mcdevmcp.storage.symbols.IndexLock;
-import dev.mcdevmcp.storage.symbols.IndexCleaner;
-import dev.mcdevmcp.storage.symbols.VersionStateRepository;
 import dev.mcdevmcp.storage.model.FabricApiVersion;
 import dev.mcdevmcp.storage.model.MinecraftVersion;
 import dev.mcdevmcp.storage.model.VersionState;
+import dev.mcdevmcp.storage.symbols.IndexCleaner;
+import dev.mcdevmcp.storage.symbols.IndexLock;
+import dev.mcdevmcp.storage.symbols.VersionStateRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;

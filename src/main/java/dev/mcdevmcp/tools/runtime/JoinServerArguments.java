@@ -1,6 +1,7 @@
 package dev.mcdevmcp.tools.runtime;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonCreator.Mode;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.mcdevmcp.mcp.tool.api.InputProperty;
 import dev.mcdevmcp.minecraft.MinecraftServerAddress;
@@ -17,7 +18,7 @@ value record JoinServerArguments(@InputProperty(description = "Server address, \
         }
     }
 
-    @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
+    @JsonCreator(mode = Mode.PROPERTIES)
     static JoinServerArguments fromJson(@JsonProperty("address") MinecraftServerAddress address, @JsonProperty("acceptResourcePacks") Boolean acceptResourcePacks, @JsonProperty("wait") Boolean wait, @JsonProperty("timeoutSeconds") Duration timeoutSeconds) {
         return new JoinServerArguments(address, acceptResourcePacks == null || acceptResourcePacks, wait == null || wait, timeoutSeconds == null ? Duration.ofSeconds(SessionControlSupport.DEFAULT_JOIN_TIMEOUT_SECONDS) : timeoutSeconds);
     }

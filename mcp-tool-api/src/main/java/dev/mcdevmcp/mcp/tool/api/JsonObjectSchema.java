@@ -2,9 +2,10 @@ package dev.mcdevmcp.mcp.tool.api;
 
 import java.io.Serial;
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Map.Entry;
 import java.util.Objects;
 
 public value record JsonObjectSchema(Map<String, Object> value) {
@@ -65,12 +66,12 @@ public value record JsonObjectSchema(Map<String, Object> value) {
         Object declaredProperties = schema.get("properties");
         Map<?, ?> properties = declaredProperties instanceof Map<?, ?> declared ? declared : Map.of();
         boolean allowAdditionalProperties = !Boolean.FALSE.equals(schema.get("additionalProperties"));
-        for (Map.Entry<?, ?> entry : object.entrySet()) {
+        for (Entry<?, ?> entry : object.entrySet()) {
             if (entry.getKey() instanceof String name && properties.get(name) instanceof Map<?, ?> property) {
                 validateType(stringObjectMap(property), entry.getValue(), propertyLocation(inputLocation, name));
             }
         }
-        for (Map.Entry<?, ?> entry : object.entrySet()) {
+        for (Entry<?, ?> entry : object.entrySet()) {
             if (!(entry.getKey() instanceof String name)) {
                 throw new IllegalArgumentException(inputLocation + " contains a non-string property name");
             }
@@ -149,7 +150,7 @@ public value record JsonObjectSchema(Map<String, Object> value) {
 
     static Map<String, Object> stringObjectMap(Map<?, ?> map) {
         Map<String, Object> typed = new LinkedHashMap<>();
-        for (Map.Entry<?, ?> entry : map.entrySet()) {
+        for (Entry<?, ?> entry : map.entrySet()) {
             if (!(entry.getKey() instanceof String key)) {
                 throw new IllegalArgumentException("JSON object keys must be strings");
             }

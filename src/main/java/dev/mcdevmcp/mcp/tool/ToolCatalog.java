@@ -15,7 +15,7 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 
-public final class ToolCatalog {
+public value class ToolCatalog {
     private final AppEnvironment environment;
     private final McpJsonMapper mapper;
     private final List<ToolDefinition> definitions;

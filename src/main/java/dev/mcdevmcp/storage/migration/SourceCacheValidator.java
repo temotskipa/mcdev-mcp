@@ -34,7 +34,7 @@ import java.util.zip.ZipFile;
  * error confined to an executable body is not a failure: a decompiler cannot express every body
  * as Java, and what it leaves there does not make the unit's declarations unreadable.
  */
-public final class SourceCacheValidator {
+public value class SourceCacheValidator {
     private static Map<String, RequiredSourceClass> emittedUnits(Map<String, RequiredSourceClass> classes, Map<String, ParsedSourceUnit> parsed) {
         Map<String, RequiredSourceClass> result = new TreeMap<>();
         for (RequiredSourceClass type : classes.values()) {

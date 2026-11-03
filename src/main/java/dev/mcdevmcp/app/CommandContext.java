@@ -2,6 +2,7 @@ package dev.mcdevmcp.app;
 
 import dev.mcdevmcp.storage.PlatformPaths;
 import picocli.CommandLine;
+import picocli.CommandLine.IFactory;
 
 import java.nio.file.Path;
 import java.util.Objects;
@@ -9,7 +10,7 @@ import java.util.Objects;
 /**
  * Explicit command composition shared by the Picocli command instances.
  */
-public value record CommandContext(AnalysisOperations operations, PlatformPaths paths) implements CommandLine.IFactory {
+public value record CommandContext(AnalysisOperations operations, PlatformPaths paths) implements IFactory {
     public CommandContext {
         Objects.requireNonNull(operations, "operations");
         Objects.requireNonNull(paths, "paths");

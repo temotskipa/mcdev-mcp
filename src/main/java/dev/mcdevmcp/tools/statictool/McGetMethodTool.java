@@ -4,9 +4,9 @@ import dev.mcdevmcp.mcp.tool.ToolDeclaration;
 import dev.mcdevmcp.mcp.tool.api.ContentToolResult;
 import dev.mcdevmcp.mcp.tool.api.ToolBinding;
 import dev.mcdevmcp.mcp.tool.api.ToolResult;
-import dev.mcdevmcp.storage.symbols.SymbolRepository;
 import dev.mcdevmcp.storage.model.ClassSymbol;
 import dev.mcdevmcp.storage.model.MethodSymbol;
+import dev.mcdevmcp.storage.symbols.SymbolRepository;
 
 import java.nio.file.NoSuchFileException;
 import java.util.ArrayList;

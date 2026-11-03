@@ -200,8 +200,7 @@ class RuntimeTypedInputMigrationTest {
                     new BridgeResponse(request.id(), true, true, Map.of("base64Png", "iVBORw0KGgo=", "width", 16, "height", 16, "spriteName", "minecraft:item/diamond"), null, null);
             case "screenshot" ->
                     new BridgeResponse(request.id(), true, true, Map.of("path", RuntimeContractFixtures.fixturePath("C:\\Game\\shot.jpg"), "width", 1920, "height", 1080, "sizeBytes", 1536, "mimeType", "image/jpeg"), null, null);
-            default ->
-                    new BridgeResponse(request.id(), true, true, Map.of("ok", true), null, null);
+            default -> new BridgeResponse(request.id(), true, true, Map.of("ok", true), null, null);
         };
     }
 

@@ -2,10 +2,10 @@ package dev.mcdevmcp.analysis.index.pipeline;
 
 import dev.mcdevmcp.analysis.index.IndexRequest;
 import dev.mcdevmcp.analysis.index.SourceRoot;
-import dev.mcdevmcp.storage.symbols.SymbolIndexData;
-import dev.mcdevmcp.storage.symbols.SymbolIndexFiles;
 import dev.mcdevmcp.storage.model.MinecraftVersion;
 import dev.mcdevmcp.storage.model.SourceNamespace;
+import dev.mcdevmcp.storage.symbols.SymbolIndexData;
+import dev.mcdevmcp.storage.symbols.SymbolIndexFiles;
 import dev.mcdevmcp.support.Cancellation;
 
 import javax.tools.ToolProvider;

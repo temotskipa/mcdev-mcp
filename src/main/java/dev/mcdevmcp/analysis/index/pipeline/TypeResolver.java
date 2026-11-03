@@ -40,6 +40,14 @@ value class TypeResolver {
         };
     }
 
+    /**
+     * Whether an enclosing type, or one that encloses it in turn, is given type arguments. Only
+     * then does it say more about an inner class than the binary name of that class already does.
+     */
+    private static boolean hasTypeArguments(TypeMirror enclosing) {
+        return enclosing instanceof DeclaredType declared && (!declared.getTypeArguments().isEmpty() || hasTypeArguments(declared.getEnclosingType()));
+    }
+
     ClassDesc erasedDescriptor(TypeMirror type) throws IndexBuildException {
         TypeMirror erased = types.erasure(requireResolved(type));
         return descriptor(erased);
@@ -114,14 +122,6 @@ value class TypeResolver {
             return current;
         }
         return encode(enclosing) + "::" + current;
-    }
-
-    /**
-     * Whether an enclosing type, or one that encloses it in turn, is given type arguments. Only
-     * then does it say more about an inner class than the binary name of that class already does.
-     */
-    private static boolean hasTypeArguments(TypeMirror enclosing) {
-        return enclosing instanceof DeclaredType declared && (!declared.getTypeArguments().isEmpty() || hasTypeArguments(declared.getEnclosingType()));
     }
 
     private String encodeWildcard(WildcardType type) throws IndexBuildException {

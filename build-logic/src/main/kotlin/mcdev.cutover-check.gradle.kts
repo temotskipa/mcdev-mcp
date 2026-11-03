@@ -1,7 +1,6 @@
 import groovy.json.JsonSlurper
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
-import kotlin.collections.ArrayDeque
 
 plugins {
     base
@@ -88,7 +87,9 @@ fun registerCutoverScan(
                     ".gradle"
                 ) || normalizedPath.endsWith(".gradle.kts") || normalizedPath.endsWith(".toml") || normalizedPath.endsWith(
                     ".properties"
-                ) || normalizedPath.startsWith(".github/") || normalizedPath.startsWith("build-logic/") || normalizedPath.startsWith("scripts/") || normalizedPath.startsWith(
+                ) || normalizedPath.startsWith(".github/") || normalizedPath.startsWith("build-logic/") || normalizedPath.startsWith(
+                    "scripts/"
+                ) || normalizedPath.startsWith(
                     "src/main/"
                 )
             if (mustInspectContents) {
@@ -98,9 +99,9 @@ fun registerCutoverScan(
                     val contents = syntheticContents ?: Files.readString(file)
                     val forbiddenNodeMetadata = if (lowercasePath.endsWith(".json")) {
                         val parsedJson = runCatching { JsonSlurper().parseText(contents) }.getOrElse { cause ->
-                                violations += "invalid inspected JSON metadata: $normalizedPath (${cause.message})"
-                                null
-                            }
+                            violations += "invalid inspected JSON metadata: $normalizedPath (${cause.message})"
+                            null
+                        }
                         val jsonFields = mutableListOf<Pair<String, String>>()
                         val pendingJsonValues = ArrayDeque<Pair<Any, String?>>()
                         if (parsedJson != null) {
@@ -353,7 +354,9 @@ fun registerCutoverScan(
                                         word
                                     )
                                 }
-                            return hasNodeOptions || words.any(nodeOptionsToken::containsMatchIn) || words.drop(executableIndex).any { word ->
+                            return hasNodeOptions || words.any(nodeOptionsToken::containsMatchIn) || words.drop(
+                                executableIndex
+                            ).any { word ->
                                 nodeToken.containsMatchIn(word) || javascriptEntrypoint.containsMatchIn(word)
                             }
                         }

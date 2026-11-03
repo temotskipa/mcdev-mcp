@@ -1,6 +1,7 @@
 package dev.mcdevmcp.storage.symbols;
 
 import dev.mcdevmcp.storage.model.*;
+import dev.mcdevmcp.storage.symbols.SymbolIndexData.*;
 
 import javax.lang.model.element.Modifier;
 import java.nio.file.Path;
@@ -10,7 +11,7 @@ import java.util.*;
  * An immutable in-memory symbol index answering every query in Node's namespace/package/type/member order.
  */
 public value class SymbolIndex {
-    private final List<SymbolIndexData.PackageRow> packages;
+    private final List<PackageRow> packages;
     private final List<ClassSymbol> types;
     private final List<String> lowerPackageNames;
     private final List<String> lowerSimpleNames;
@@ -23,7 +24,7 @@ public value class SymbolIndex {
     private final Map<String, List<ClassSymbol>> subclasses;
     private final Map<String, List<ClassSymbol>> implementors;
 
-    private SymbolIndex(List<SymbolIndexData.PackageRow> packages, List<ClassSymbol> types, List<String> lowerPackageNames, List<String> lowerSimpleNames, Map<String, ClassSymbol> byBinaryName, Map<String, ClassSymbol> bySourceName, Map<String, List<ClassSymbol>> memberTypes, Map<Long, List<FieldSymbol>> fields, Map<Long, List<MethodSymbol>> methods, Map<Long, List<ParameterSymbol>> parameters, Map<String, List<ClassSymbol>> subclasses, Map<String, List<ClassSymbol>> implementors) {
+    private SymbolIndex(List<PackageRow> packages, List<ClassSymbol> types, List<String> lowerPackageNames, List<String> lowerSimpleNames, Map<String, ClassSymbol> byBinaryName, Map<String, ClassSymbol> bySourceName, Map<String, List<ClassSymbol>> memberTypes, Map<Long, List<FieldSymbol>> fields, Map<Long, List<MethodSymbol>> methods, Map<Long, List<ParameterSymbol>> parameters, Map<String, List<ClassSymbol>> subclasses, Map<String, List<ClassSymbol>> implementors) {
         this.packages = packages;
         this.types = types;
         this.lowerPackageNames = lowerPackageNames;
@@ -40,19 +41,19 @@ public value class SymbolIndex {
 
     public static SymbolIndex of(SymbolIndexData data) {
         Objects.requireNonNull(data, "data");
-        List<SymbolIndexData.PackageRow> orderedPackages = data.packages().stream().sorted(Comparator.<SymbolIndexData.PackageRow>comparingInt(row -> rank(row.namespace())).thenComparingLong(SymbolIndexData.PackageRow::id)).toList();
+        List<PackageRow> orderedPackages = data.packages().stream().sorted(Comparator.<PackageRow>comparingInt(row -> rank(row.namespace())).thenComparingLong(PackageRow::id)).toList();
         Map<Long, String> packageNames = new HashMap<>();
-        for (SymbolIndexData.PackageRow row : data.packages()) {
+        for (PackageRow row : data.packages()) {
             packageNames.put(row.id(), row.name());
         }
-        List<SymbolIndexData.TypeRow> orderedRows = data.types().stream().sorted(Comparator.<SymbolIndexData.TypeRow>comparingInt(row -> rank(row.namespace())).thenComparingLong(SymbolIndexData.TypeRow::packageId).thenComparingLong(SymbolIndexData.TypeRow::id)).toList();
+        List<TypeRow> orderedRows = data.types().stream().sorted(Comparator.<TypeRow>comparingInt(row -> rank(row.namespace())).thenComparingLong(TypeRow::packageId).thenComparingLong(TypeRow::id)).toList();
         List<ClassSymbol> types = new ArrayList<>(orderedRows.size());
         List<String> lowerPackageNames = new ArrayList<>(orderedRows.size());
         List<String> lowerSimpleNames = new ArrayList<>(orderedRows.size());
         Map<Long, ClassSymbol> byId = new HashMap<>();
         Map<String, List<ClassSymbol>> subclasses = new HashMap<>();
         Map<String, List<ClassSymbol>> implementors = new HashMap<>();
-        for (SymbolIndexData.TypeRow row : orderedRows) {
+        for (TypeRow row : orderedRows) {
             String packageName = packageNames.get(row.packageId());
             if (packageName == null) {
                 throw new IllegalArgumentException("Indexed type refers to an unknown package: " + row.binaryName());
@@ -70,7 +71,7 @@ public value class SymbolIndex {
             }
         }
         Map<String, ClassSymbol> byBinaryName = new HashMap<>();
-        for (SymbolIndexData.TypeRow row : data.types().stream().sorted(Comparator.comparingLong(SymbolIndexData.TypeRow::id)).toList()) {
+        for (TypeRow row : data.types().stream().sorted(Comparator.comparingLong(TypeRow::id)).toList()) {
             byBinaryName.putIfAbsent(row.binaryName(), byId.get(row.id()));
         }
         Map<String, ClassSymbol> bySourceName = new HashMap<>();
@@ -84,15 +85,15 @@ public value class SymbolIndex {
         }
         memberTypes.replaceAll((_, values) -> List.copyOf(values));
         Map<Long, List<FieldSymbol>> fields = new HashMap<>();
-        for (SymbolIndexData.FieldRow row : data.fields().stream().sorted(Comparator.comparingInt(SymbolIndexData.FieldRow::ordinal).thenComparingLong(SymbolIndexData.FieldRow::id)).toList()) {
+        for (FieldRow row : data.fields().stream().sorted(Comparator.comparingInt(FieldRow::ordinal).thenComparingLong(FieldRow::id)).toList()) {
             fields.computeIfAbsent(row.typeId(), _ -> new ArrayList<>()).add(new FieldSymbol(row.id(), row.typeId(), row.ordinal(), row.name(), row.type(), modifiers(row.modifiers()), row.startOffset(), row.endOffset(), row.startLine(), row.endLine()));
         }
         Map<Long, List<MethodSymbol>> methods = new HashMap<>();
-        for (SymbolIndexData.MethodRow row : data.methods().stream().sorted(Comparator.comparingInt(SymbolIndexData.MethodRow::ordinal).thenComparingLong(SymbolIndexData.MethodRow::id)).toList()) {
+        for (MethodRow row : data.methods().stream().sorted(Comparator.comparingInt(MethodRow::ordinal).thenComparingLong(MethodRow::id)).toList()) {
             methods.computeIfAbsent(row.typeId(), _ -> new ArrayList<>()).add(new MethodSymbol(row.id(), row.typeId(), row.ordinal(), row.name(), row.descriptor(), Optional.ofNullable(row.returnType()), modifiers(row.modifiers()), row.constructor(), row.startOffset(), row.endOffset(), row.startLine(), row.endLine()));
         }
         Map<Long, List<ParameterSymbol>> parameters = new HashMap<>();
-        for (SymbolIndexData.ParameterRow row : data.parameters().stream().sorted(Comparator.comparingInt(SymbolIndexData.ParameterRow::ordinal).thenComparingLong(SymbolIndexData.ParameterRow::id)).toList()) {
+        for (ParameterRow row : data.parameters().stream().sorted(Comparator.comparingInt(ParameterRow::ordinal).thenComparingLong(ParameterRow::id)).toList()) {
             parameters.computeIfAbsent(row.methodId(), _ -> new ArrayList<>()).add(new ParameterSymbol(row.id(), row.methodId(), row.ordinal(), row.name(), row.type(), row.varargs(), row.startOffset(), row.endOffset(), row.startLine(), row.endLine()));
         }
         fields.replaceAll((_, values) -> List.copyOf(values));
@@ -152,7 +153,7 @@ public value class SymbolIndex {
     }
 
     public PackageListing packages(String namespace, int limit) {
-        List<String> names = packages.stream().filter(row -> namespace == null || namespace.equals(row.namespace())).map(SymbolIndexData.PackageRow::name).toList();
+        List<String> names = packages.stream().filter(row -> namespace == null || namespace.equals(row.namespace())).map(PackageRow::name).toList();
         return new PackageListing(first(names, limit), names.size());
     }
 

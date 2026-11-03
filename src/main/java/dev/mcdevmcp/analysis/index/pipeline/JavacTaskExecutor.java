@@ -9,6 +9,9 @@ import java.util.Deque;
 import java.util.Iterator;
 import java.util.Objects;
 import java.util.concurrent.*;
+import java.util.concurrent.StructuredTaskScope.CancelledByTimeoutException;
+import java.util.concurrent.StructuredTaskScope.Joiner;
+import java.util.concurrent.StructuredTaskScope.Subtask;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -19,7 +22,6 @@ final class JavacTaskExecutor {
     private JavacTaskExecutor() {
     }
 
-    @SuppressWarnings("preview")
     static <T> T executeSingle(IndexRequest request, Callable<T> task) throws IndexBuildException, InterruptedException {
         Objects.requireNonNull(request, "request");
         Objects.requireNonNull(task, "task");
@@ -37,7 +39,6 @@ final class JavacTaskExecutor {
     }
 
     // The coordinator advances tasks only when a complete admission slot is available.
-    @SuppressWarnings("preview")
     static <T> void executeAll(IndexRequest request, int workerCount, Iterator<? extends Callable<T>> tasks, Consumer<T> resultConsumer) throws IndexBuildException, InterruptedException {
         Objects.requireNonNull(request, "request");
         Objects.requireNonNull(tasks, "tasks");
@@ -101,7 +102,6 @@ final class JavacTaskExecutor {
         }
     }
 
-    @SuppressWarnings("preview")
     private static <T> CompletableFuture<T> fork(StructuredTaskScope<Object, Void, ExecutionException> scope, Callable<T> task) {
         var done = new CompletableFuture<T>();
         scope.fork(() -> {
@@ -157,12 +157,11 @@ final class JavacTaskExecutor {
         }
     }
 
-    @SuppressWarnings("preview")
-    private static final class FirstCompleted<T> implements StructuredTaskScope.Joiner<T, T, ExecutionException> {
+    private static value class FirstCompleted<T> implements Joiner<T, T, ExecutionException> {
         private final AtomicReference<Outcome<T>> first = new AtomicReference<>();
 
         @Override
-        public boolean onComplete(StructuredTaskScope.Subtask<T> subtask) {
+        public boolean onComplete(Subtask<T> subtask) {
             Outcome<T> outcome = switch (subtask.state()) {
                 case SUCCESS -> new Outcome<>(subtask.get(), null);
                 case FAILED -> new Outcome<>(null, subtask.exception());
@@ -182,7 +181,7 @@ final class JavacTaskExecutor {
 
         @Override
         public T timeout() throws ExecutionException {
-            throw new ExecutionException(new StructuredTaskScope.CancelledByTimeoutException());
+            throw new ExecutionException(new CancelledByTimeoutException());
         }
 
         private value record Outcome<T>(T value, Throwable failure) {

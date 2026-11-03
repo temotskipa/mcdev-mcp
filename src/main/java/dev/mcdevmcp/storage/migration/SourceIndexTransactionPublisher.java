@@ -1,12 +1,12 @@
 package dev.mcdevmcp.storage.migration;
 
 import dev.mcdevmcp.storage.PlatformPaths;
+import dev.mcdevmcp.storage.model.MinecraftVersion;
+import dev.mcdevmcp.storage.model.SourceNamespace;
 import dev.mcdevmcp.storage.symbols.AtomicSymbolIndex;
 import dev.mcdevmcp.storage.symbols.IndexLock;
 import dev.mcdevmcp.storage.symbols.SymbolIndexData;
 import dev.mcdevmcp.storage.symbols.SymbolIndexFiles;
-import dev.mcdevmcp.storage.model.MinecraftVersion;
-import dev.mcdevmcp.storage.model.SourceNamespace;
 import dev.mcdevmcp.support.Cancellation;
 import io.modelcontextprotocol.json.McpJsonDefaults;
 import io.modelcontextprotocol.json.McpJsonMapper;
@@ -20,7 +20,7 @@ import java.util.*;
 /**
  * Publishes a closed source/index pair while retaining verified original bytes.
  */
-public final class SourceIndexTransactionPublisher {
+public value class SourceIndexTransactionPublisher {
     private static final McpJsonMapper JSON = McpJsonDefaults.getMapper();
     private static final String DATABASE = "symbols.jsonl";
     private static final String LEGACY_DATABASE = "symbols.mv.db";

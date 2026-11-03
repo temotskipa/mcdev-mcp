@@ -10,12 +10,7 @@ import dev.mcdevmcp.storage.symbols.SymbolRepository;
 import dev.mcdevmcp.support.AppVersion;
 
 import java.io.IOException;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 final class McFindRefsTool {
@@ -211,5 +206,8 @@ final class McFindRefsTool {
         String value = message == null ? exception.toString() : message;
         value = value.replace('\r', ' ').replace('\n', ' ').trim();
         return value.length() <= MAX_CAUSE_LENGTH ? value : value.substring(0, MAX_CAUSE_LENGTH) + "...";
+    }
+
+    private value record FieldReferences(List<MethodReference> references, int inheritingOwners) {
     }
 }

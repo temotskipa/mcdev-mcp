@@ -1,8 +1,8 @@
 package dev.mcdevmcp.storage.migration;
 
 import dev.mcdevmcp.storage.PlatformPaths;
-import dev.mcdevmcp.storage.symbols.IndexLock;
 import dev.mcdevmcp.storage.model.MinecraftVersion;
+import dev.mcdevmcp.storage.symbols.IndexLock;
 
 import java.io.IOException;
 import java.nio.file.Files;

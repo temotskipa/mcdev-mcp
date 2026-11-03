@@ -12,7 +12,7 @@ import java.util.Objects;
 /**
  * Removes one callgraph bundle while holding its publication write lock.
  */
-public final class CallgraphCleaner {
+public value class CallgraphCleaner {
     private static final Duration LOCK_TIMEOUT = Duration.ofSeconds(30);
     private final Duration lockTimeout;
 

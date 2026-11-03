@@ -6,7 +6,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Objects;
 
-public final class AtomicSymbolIndex {
+public value class AtomicSymbolIndex {
     public static final Duration WRITE_LOCK_TIMEOUT = Duration.ofSeconds(30);
     private final SymbolIndexPromotion promotion;
 

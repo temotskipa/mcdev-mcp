@@ -1,6 +1,7 @@
 package dev.mcdevmcp.tools.runtime;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonCreator.Mode;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.mcdevmcp.mcp.tool.api.InputProperty;
 
@@ -13,7 +14,7 @@ value record QuitClientArguments(@InputProperty(description = "Wait until the cl
         }
     }
 
-    @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
+    @JsonCreator(mode = Mode.PROPERTIES)
     static QuitClientArguments fromJson(@JsonProperty("waitForExit") Boolean waitForExit, @JsonProperty("timeoutSeconds") Duration timeoutSeconds) {
         return new QuitClientArguments(waitForExit == null || waitForExit, timeoutSeconds == null ? Duration.ofSeconds(SessionControlSupport.DEFAULT_QUIT_TIMEOUT_SECONDS) : timeoutSeconds);
     }

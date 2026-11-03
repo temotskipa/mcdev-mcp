@@ -27,7 +27,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.*;
-import java.util.concurrent.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -53,6 +56,21 @@ class SessionControlSupportTest {
 
     private static SessionInfo sessionInfo(String version, Path gameDirectory) {
         return new SessionInfo(9876, new MinecraftVersion(version), BridgeMappingStatus.MOJANG, false, 0, Optional.ofNullable(gameDirectory), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+    }
+
+    /**
+     * A starter for a process the test goes on observing. The resolver owns whatever its starter
+     * returns and is the one to close it.
+     */
+    private static SessionControlSupport.ProcessStarter starting(Process process) {
+        return _ -> process;
+    }
+
+    private static SessionControlSupport.ProcessStarter announcing(ProbeProcess process) {
+        return _ -> {
+            process.started.countDown();
+            return process;
+        };
     }
 
     @Test
@@ -219,12 +237,10 @@ class SessionControlSupportTest {
     void waitExpiryUsesMonotonicNanosecondsAcrossSignedWrap() throws Exception {
         try (var harness = new BridgeTestHarness(McpJsonDefaults.getMapper(), new AppEnvironment(Map.of()), (_, request) -> switch (request.endpoint().wireName()) {
             case "status" -> RuntimeContractFixtures.status(request.id());
-            case "snapshot" ->
-                    new BridgeResponse(request.id(), true, true, Map.of(), null, null);
+            case "snapshot" -> new BridgeResponse(request.id(), true, true, Map.of(), null, null);
             case "screenInspect" ->
                     new BridgeResponse(request.id(), true, true, Map.of("type", "ChatScreen"), null, null);
-            default ->
-                    throw new AssertionError("Unexpected endpoint: " + request.endpoint().wireName());
+            default -> throw new AssertionError("Unexpected endpoint: " + request.endpoint().wireName());
         })) {
             harness.session().connect(null);
             var ticker = new SequenceTicker(Long.MAX_VALUE - 5, Long.MIN_VALUE + 5);
@@ -536,21 +552,6 @@ class SessionControlSupportTest {
         public long readNanos() {
             return values[Math.min(index++, values.length - 1)];
         }
-    }
-
-    /**
-     * A starter for a process the test goes on observing. The resolver owns whatever its starter
-     * returns and is the one to close it.
-     */
-    private static SessionControlSupport.ProcessStarter starting(Process process) {
-        return _ -> process;
-    }
-
-    private static SessionControlSupport.ProcessStarter announcing(ProbeProcess process) {
-        return _ -> {
-            process.started.countDown();
-            return process;
-        };
     }
 
     private static final class ProbeProcess extends Process {

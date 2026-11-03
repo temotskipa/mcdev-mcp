@@ -2,14 +2,14 @@ package dev.mcdevmcp.app;
 
 import com.sun.net.httpserver.HttpServer;
 import dev.mcdevmcp.storage.PlatformPaths;
-import dev.mcdevmcp.storage.symbols.SymbolRepository;
-import dev.mcdevmcp.storage.symbols.VersionStateRepository;
 import dev.mcdevmcp.storage.migration.SourceOwnership;
 import dev.mcdevmcp.storage.migration.SourcePreparationStamp;
 import dev.mcdevmcp.storage.migration.SourceProvenance;
 import dev.mcdevmcp.storage.migration.SourceTreeInventory;
 import dev.mcdevmcp.storage.model.MinecraftVersion;
 import dev.mcdevmcp.storage.model.VersionState;
+import dev.mcdevmcp.storage.symbols.SymbolRepository;
+import dev.mcdevmcp.storage.symbols.VersionStateRepository;
 import dev.mcdevmcp.support.Cancellation;
 import dev.mcdevmcp.support.RequiredRuntime;
 import io.modelcontextprotocol.json.McpJsonDefaults;

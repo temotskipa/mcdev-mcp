@@ -147,7 +147,8 @@ value record CompilerClasspath(List<CompilerClassFile> classes) {
                 case AnnotationValue.OfClass _ -> ConstantDescs.CD_Class;
                 case AnnotationValue.OfEnum enumValue -> enumValue.classSymbol();
                 case AnnotationValue.OfAnnotation nested -> nested.annotation().classSymbol();
-                case AnnotationValue.OfArray array -> (array.values().isEmpty() ? ConstantDescs.CD_String : type(array.values().getFirst())).arrayType();
+                case AnnotationValue.OfArray array ->
+                        (array.values().isEmpty() ? ConstantDescs.CD_String : type(array.values().getFirst())).arrayType();
             };
         }
 

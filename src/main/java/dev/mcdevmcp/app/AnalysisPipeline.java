@@ -27,7 +27,7 @@ import java.util.*;
 /**
  * Coordinates verified cache layers with the existing index and callgraph capsules.
  */
-public final class AnalysisPipeline implements AnalysisOperations {
+public value class AnalysisPipeline implements AnalysisOperations {
     private final PlatformPaths paths;
     private final VersionManifestClient manifests;
     private final DownloadService downloads;
@@ -151,6 +151,17 @@ public final class AnalysisPipeline implements AnalysisOperations {
     private static String validationMessage(SourceValidation validation) {
         String details = String.join("; ", validation.diagnostics().stream().limit(8).toList());
         return validation.status() + (details.isEmpty() ? "" : ": " + details) + (validation.diagnostics().size() > 8 ? "; additional diagnostics: " + (validation.diagnostics().size() - 8) : "");
+    }
+
+    /**
+     * Removes what a failed initialization staged before the publisher took ownership of it.
+     */
+    private static void discardStaging(Path transaction) {
+        try {
+            BundleFiles.deleteTree(transaction);
+        } catch (IOException ignored) {
+            // What cannot be removed now stays for 'clean'; the failure being reported is the one that matters.
+        }
     }
 
     int parallelism() {
@@ -293,17 +304,6 @@ public final class AnalysisPipeline implements AnalysisOperations {
         } catch (Exception failure) {
             preserveInterruption(failure);
             throw new IllegalStateException(failureMessage("Unable to initialize Minecraft " + version.value(), failure), failure);
-        }
-    }
-
-    /**
-     * Removes what a failed initialization staged before the publisher took ownership of it.
-     */
-    private static void discardStaging(Path transaction) {
-        try {
-            BundleFiles.deleteTree(transaction);
-        } catch (IOException ignored) {
-            // What cannot be removed now stays for 'clean'; the failure being reported is the one that matters.
         }
     }
 

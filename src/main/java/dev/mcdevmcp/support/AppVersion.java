@@ -9,7 +9,9 @@ import java.util.Properties;
 
 public final class AppVersion {
     public static final String TEST_FALLBACK_PROPERTY = "dev.mcdevmcp.test.versionFallback";
-    /** Set by the launcher of a jpackage application image to its own path. */
+    /**
+     * Set by the launcher of a jpackage application image to its own path.
+     */
     public static final String LAUNCHER_PROPERTY = "jpackage.app-path";
     private static final String ARTIFACT_NAME = "mcdev-mcp";
 

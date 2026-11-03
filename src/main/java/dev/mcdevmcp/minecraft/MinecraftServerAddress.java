@@ -1,6 +1,7 @@
 package dev.mcdevmcp.minecraft;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonCreator.Mode;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 import java.net.IDN;
@@ -19,7 +20,7 @@ public value record MinecraftServerAddress(String value) {
         value = validate(value);
     }
 
-    @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+    @JsonCreator(mode = Mode.DELEGATING)
     public static MinecraftServerAddress fromJson(String value) {
         return new MinecraftServerAddress(value);
     }

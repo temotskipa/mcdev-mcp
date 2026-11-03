@@ -1,6 +1,7 @@
 package dev.mcdevmcp.tools.runtime;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonCreator.Mode;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.mcdevmcp.mcp.tool.api.InputProperty;
 
@@ -14,7 +15,7 @@ value record ScreenshotArguments(@InputProperty(description = "Integer downscale
         }
     }
 
-    @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
+    @JsonCreator(mode = Mode.PROPERTIES)
     static ScreenshotArguments fromJson(@JsonProperty("downscale") Integer downscale, @JsonProperty("quality") Double quality) {
         return new ScreenshotArguments(downscale == null ? 2 : downscale, quality == null ? 0.75 : quality);
     }

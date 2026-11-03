@@ -7,13 +7,7 @@ import org.gradle.api.file.FileSystemOperations
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
-import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.InputDirectory
-import org.gradle.api.tasks.InputFile
-import org.gradle.api.tasks.OutputDirectory
-import org.gradle.api.tasks.PathSensitive
-import org.gradle.api.tasks.PathSensitivity
-import org.gradle.api.tasks.TaskAction
+import org.gradle.api.tasks.*
 import org.gradle.process.ExecOperations
 import java.io.IOException
 import java.nio.file.Files
@@ -97,7 +91,10 @@ abstract class AppImageTask @Inject constructor(
         try {
             Files.move(output, previous, StandardCopyOption.ATOMIC_MOVE)
         } catch (failure: IOException) {
-            throw GradleException("$output is in use and was left as it is. Stop what runs from it, such as a connected MCP server, and build again.", failure)
+            throw GradleException(
+                "$output is in use and was left as it is. Stop what runs from it, such as a connected MCP server, and build again.",
+                failure
+            )
         }
         try {
             Files.move(staged, output, StandardCopyOption.ATOMIC_MOVE)

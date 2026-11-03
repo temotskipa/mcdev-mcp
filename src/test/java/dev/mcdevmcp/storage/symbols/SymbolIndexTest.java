@@ -1,11 +1,6 @@
 package dev.mcdevmcp.storage.symbols;
 
-import dev.mcdevmcp.storage.model.ClassSymbol;
-import dev.mcdevmcp.storage.model.FieldSymbol;
-import dev.mcdevmcp.storage.model.MethodSymbol;
-import dev.mcdevmcp.storage.model.ParameterSymbol;
-import dev.mcdevmcp.storage.model.SearchHit;
-import dev.mcdevmcp.storage.model.SearchHitKind;
+import dev.mcdevmcp.storage.model.*;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

@@ -21,27 +21,28 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CompilerClasspathTest {
     private static final String USER = """
-            package game;
-
-            import java.util.List;
-
-            @stub.Checked
-            public class User {
-                @stub.Tagged(value = "x", count = 3, type = String.class, targets = {java.lang.annotation.ElementType.FIELD}, nested = @stub.Checked, empty = {})
-                public List<@stub.Maybe String> names;
-
-                @stub.Api.Internal
-                public void run(@stub.Checked int value) {
-                }
-            }
-            """;
+                                       package game;
+                                       
+                                       import java.util.List;
+                                       
+                                       @stub.Checked
+                                       public class User {
+                                           @stub.Tagged(value = "x", count = 3, type = String.class, targets = {java.lang.annotation.ElementType.FIELD}, nested = @stub.Checked, empty = {})
+                                           public List<@stub.Maybe String> names;
+                                       
+                                           @stub.Api.Internal
+                                           public void run(@stub.Checked int value) {
+                                           }
+                                       }
+                                       """;
 
     @TempDir
     Path temporaryDirectory;
 
     // Copies a jar without the entries under one directory, as a jar built against compile-only annotations ships.
     private static Path without(Path jar, String directory, Path target) throws Exception {
-        try (JarFile input = new JarFile(jar.toFile()); JarOutputStream output = new JarOutputStream(Files.newOutputStream(target))) {
+        try (JarFile input = new JarFile(jar.toFile());
+             JarOutputStream output = new JarOutputStream(Files.newOutputStream(target))) {
             for (JarEntry entry : input.stream().filter(entry -> !entry.getName().startsWith(directory)).toList()) {
                 output.putNextEntry(new JarEntry(entry.getName()));
                 try (var stream = input.getInputStream(entry)) {
@@ -60,12 +61,7 @@ class CompilerClasspathTest {
 
     @Test
     void sourcesNamingAnnotationTypesNoEntryDefinesStillIndex() throws Exception {
-        Path compiled = IndexerTestSupport.createJar(temporaryDirectory.resolve("compiled.jar"), Map.of(
-                "stub/Checked.java", "package stub; public @interface Checked {}",
-                "stub/Maybe.java", "package stub; @java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE) public @interface Maybe {}",
-                "stub/Api.java", "package stub; public final class Api { public @interface Internal {} }",
-                "stub/Tagged.java", "package stub; public @interface Tagged { String value(); int count(); Class<?> type(); java.lang.annotation.ElementType[] targets(); Checked nested(); String[] empty(); }",
-                "game/User.java", USER));
+        Path compiled = IndexerTestSupport.createJar(temporaryDirectory.resolve("compiled.jar"), Map.of("stub/Checked.java", "package stub; public @interface Checked {}", "stub/Maybe.java", "package stub; @java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE) public @interface Maybe {}", "stub/Api.java", "package stub; public final class Api { public @interface Internal {} }", "stub/Tagged.java", "package stub; public @interface Tagged { String value(); int count(); Class<?> type(); java.lang.annotation.ElementType[] targets(); Checked nested(); String[] empty(); }", "game/User.java", USER));
         Path jar = without(compiled, "stub/", temporaryDirectory.resolve("remapped.jar"));
         Path sources = Files.createDirectories(temporaryDirectory.resolve("sources/game"));
         Files.writeString(sources.resolve("User.java"), USER, StandardCharsets.UTF_8);

@@ -10,7 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Objects;
 
-public final class VersionStateRepository {
+public value class VersionStateRepository {
     private final PlatformPaths paths;
 
     public VersionStateRepository(PlatformPaths paths) {

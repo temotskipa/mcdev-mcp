@@ -5,13 +5,7 @@ import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.json.TypeRef;
 import jdk.management.HotSpotAOTCacheMXBean;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
-import java.io.PrintStream;
-import java.io.PrintWriter;
-import java.io.Writer;
+import java.io.*;
 import java.lang.management.ManagementFactory;
 import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
@@ -69,7 +63,6 @@ final class StartupCacheTrainer {
         Files.writeString(StartupCache.identityFile(cache), identity, StandardCharsets.UTF_8);
     }
 
-    @SuppressWarnings("preview")
     private static void serveOneSession() throws Exception {
         Pipe requests = Pipe.open();
         Pipe responses = Pipe.open();

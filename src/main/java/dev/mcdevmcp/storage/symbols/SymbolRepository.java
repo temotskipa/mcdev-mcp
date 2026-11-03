@@ -11,7 +11,7 @@ import java.util.Optional;
 /**
  * Deterministic, read-only access to a published symbol index; every call sees the file as currently published.
  */
-public final class SymbolRepository {
+public value class SymbolRepository {
     private final Path database;
 
     public SymbolRepository(Path database) {

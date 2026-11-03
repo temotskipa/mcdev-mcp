@@ -9,12 +9,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileVisitResult;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardWatchEventKinds;
+import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Duration;
 import java.util.List;
@@ -125,7 +120,8 @@ final class PackagedLauncher {
     }
 
     private static Exchange converse(Process process, long started) throws IOException {
-        try (Writer writer = process.outputWriter(StandardCharsets.UTF_8); BufferedReader reader = process.inputReader(StandardCharsets.UTF_8)) {
+        try (Writer writer = process.outputWriter(StandardCharsets.UTF_8);
+             BufferedReader reader = process.inputReader(StandardCharsets.UTF_8)) {
             for (String message : EXCHANGE) {
                 writer.write(message);
                 writer.write('\n');
@@ -164,7 +160,8 @@ final class PackagedLauncher {
                 Path copy = target.resolve(source.relativize(file).toString());
                 if (Files.isDirectory(file)) {
                     Files.createDirectories(copy);
-                } else {
+                }
+                else {
                     Files.copy(file, copy, StandardCopyOption.COPY_ATTRIBUTES);
                 }
             }

@@ -23,7 +23,6 @@ public final class ToolHandlers {
         return (arguments, cancellation) -> submit(executor, () -> Objects.requireNonNull(handler.handle(arguments, cancellation), "Blocking tool output handler result"));
     }
 
-    @SuppressWarnings("preview")
     private static <T> CompletionStage<T> submit(ExecutorService executor, Callable<T> work) {
         var result = new CompletableFuture<T>();
         Future<?> task;

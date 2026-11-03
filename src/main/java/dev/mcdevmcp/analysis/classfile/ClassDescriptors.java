@@ -2,7 +2,7 @@ package dev.mcdevmcp.analysis.classfile;
 
 import java.lang.constant.ClassDesc;
 
-public final class ClassDescriptors {
+public value class ClassDescriptors {
     private ClassDescriptors() {
     }
 

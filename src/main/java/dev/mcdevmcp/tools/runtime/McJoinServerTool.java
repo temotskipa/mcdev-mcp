@@ -4,7 +4,10 @@ import dev.mcdevmcp.bridge.BridgeEndpoint;
 import dev.mcdevmcp.bridge.BridgeResponse;
 import dev.mcdevmcp.bridge.payload.JoinServerPayload;
 import dev.mcdevmcp.mcp.tool.ToolDeclaration;
-import dev.mcdevmcp.mcp.tool.api.*;
+import dev.mcdevmcp.mcp.tool.api.BlockingToolHandler;
+import dev.mcdevmcp.mcp.tool.api.ContentToolResult;
+import dev.mcdevmcp.mcp.tool.api.ToolCancellation;
+import dev.mcdevmcp.mcp.tool.api.ToolResult;
 
 import java.io.IOException;
 import java.time.Duration;

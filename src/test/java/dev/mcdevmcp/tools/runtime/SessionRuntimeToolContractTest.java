@@ -147,8 +147,7 @@ class SessionRuntimeToolContractTest {
         try (var joined = new BridgeTestHarness(MAPPER, DEFAULT_ENVIRONMENT, (_, request) -> switch (request.endpoint().wireName()) {
             case "status" -> RuntimeContractFixtures.status(request.id());
             case "snapshot" -> success(request, Map.of("player", Map.of("x", 0)));
-            default ->
-                    throw new AssertionError("Unexpected endpoint: " + request.endpoint().wireName());
+            default -> throw new AssertionError("Unexpected endpoint: " + request.endpoint().wireName());
         })) {
             ToolResult<?> result = dispatch(ToolCatalog.load(DEFAULT_ENVIRONMENT, CompleteToolBindings.including(MAPPER, RuntimeToolModule.handlers(joined.session(), MAPPER)), MAPPER), "mc_wait_until_in_world", Map.of());
             assertEquals("In-world after 0s.", contentText(result));
@@ -162,8 +161,7 @@ class SessionRuntimeToolContractTest {
             case "snapshot" -> success(request, Map.of());
             case "screenInspect" ->
                     success(request, Map.of("type", "net.minecraft.client.gui.screens.DisconnectedScreen", "title", "Connection refused"));
-            default ->
-                    throw new AssertionError("Unexpected endpoint: " + request.endpoint().wireName());
+            default -> throw new AssertionError("Unexpected endpoint: " + request.endpoint().wireName());
         })) {
             ToolResult<?> result = dispatch(ToolCatalog.load(DEFAULT_ENVIRONMENT, CompleteToolBindings.including(MAPPER, RuntimeToolModule.handlers(disconnected.session(), MAPPER)), MAPPER), "mc_wait_until_in_world", Map.of());
             assertEquals("Join failed — DisconnectedScreen shown.\nReason: Connection refused", contentText(result));
@@ -178,11 +176,9 @@ class SessionRuntimeToolContractTest {
         int[] snapshots = {0};
         try (var harness = new BridgeTestHarness(MAPPER, DEFAULT_ENVIRONMENT, (_, request) -> switch (request.endpoint().wireName()) {
             case "status" -> RuntimeContractFixtures.status(request.id());
-            case "snapshot" ->
-                    success(request, snapshots[0]++ == 0 ? Map.of() : Map.of("player", Map.of("x", 0)));
+            case "snapshot" -> success(request, snapshots[0]++ == 0 ? Map.of() : Map.of("player", Map.of("x", 0)));
             case "joinServer" -> success(request, Map.of("status", "connecting"));
-            default ->
-                    throw new AssertionError("Unexpected endpoint: " + request.endpoint().wireName());
+            default -> throw new AssertionError("Unexpected endpoint: " + request.endpoint().wireName());
         })) {
             ToolCatalog catalog = ToolCatalog.load(DEFAULT_ENVIRONMENT, CompleteToolBindings.including(MAPPER, RuntimeToolModule.handlers(harness.session(), MAPPER)), MAPPER);
             ToolResult<?> result = dispatch(catalog, "mc_join_server", Map.of("address", "localhost:25565", "wait", true));
@@ -249,8 +245,7 @@ class SessionRuntimeToolContractTest {
         try (var harness = new BridgeTestHarness(MAPPER, DEFAULT_ENVIRONMENT, (_, request) -> switch (request.endpoint().wireName()) {
             case "status" -> RuntimeContractFixtures.status(request.id());
             case "joinServer" -> success(request, Map.of("status", "connecting"));
-            default ->
-                    throw new AssertionError("Unexpected endpoint: " + request.endpoint().wireName());
+            default -> throw new AssertionError("Unexpected endpoint: " + request.endpoint().wireName());
         })) {
             ToolCatalog catalog = ToolCatalog.load(DEFAULT_ENVIRONMENT, CompleteToolBindings.including(MAPPER, RuntimeToolModule.handlers(harness.session(), MAPPER)), MAPPER);
             ToolResult<?> result = dispatch(catalog, "mc_join_server", Map.of("address", "  example.test:25565  ", "acceptResourcePacks", false, "wait", false));
@@ -272,8 +267,7 @@ class SessionRuntimeToolContractTest {
         try (var quitting = new BridgeTestHarness(MAPPER, DEFAULT_ENVIRONMENT, (_, request) -> switch (request.endpoint().wireName()) {
             case "status" -> RuntimeContractFixtures.status(request.id());
             case "quit" -> success(request, Map.of("status", "quitting"));
-            default ->
-                    throw new AssertionError("Unexpected endpoint: " + request.endpoint().wireName());
+            default -> throw new AssertionError("Unexpected endpoint: " + request.endpoint().wireName());
         })) {
             ToolResult<?> result = dispatch(ToolCatalog.load(DEFAULT_ENVIRONMENT, CompleteToolBindings.including(MAPPER, RuntimeToolModule.handlers(quitting.session(), MAPPER)), MAPPER), "mc_quit_client", Map.of("waitForExit", false));
             assertEquals("Quit queued — the client is shutting down. Use mc_wait_for_bridge after relaunching to reconnect.", contentText(result));
@@ -312,8 +306,7 @@ class SessionRuntimeToolContractTest {
         try (var harness = new BridgeTestHarness(MAPPER, DEFAULT_ENVIRONMENT, (_, request) -> switch (request.endpoint().wireName()) {
             case "status" -> RuntimeContractFixtures.status(request.id());
             case "execute" -> success(request, 2);
-            default ->
-                    throw new AssertionError("Unexpected endpoint: " + request.endpoint().wireName());
+            default -> throw new AssertionError("Unexpected endpoint: " + request.endpoint().wireName());
         })) {
             // Session logging is opt-in. Without MCDEV_SESSION_LOG_DIR, the logger is not
             // constructed, and no script-log files are written anywhere.
@@ -340,8 +333,7 @@ class SessionRuntimeToolContractTest {
         try (var harness = new BridgeTestHarness(MAPPER, DEFAULT_ENVIRONMENT, (_, request) -> switch (request.endpoint().wireName()) {
             case "status" -> RuntimeContractFixtures.status(request.id());
             case "execute" -> success(request, 2);
-            default ->
-                    throw new AssertionError("Unexpected endpoint: " + request.endpoint().wireName());
+            default -> throw new AssertionError("Unexpected endpoint: " + request.endpoint().wireName());
         })) {
             harness.session().connect(null);
             var ticker = new SequenceTicker(10L, 1_250_000_010L);
@@ -405,8 +397,7 @@ class SessionRuntimeToolContractTest {
             try (var harness = new BridgeTestHarness(MAPPER, environment, (_, request) -> switch (request.endpoint().wireName()) {
                 case "status" -> RuntimeContractFixtures.status(request.id());
                 case "execute" -> success(request, 2);
-                default ->
-                        throw new AssertionError("Unexpected endpoint: " + request.endpoint().wireName());
+                default -> throw new AssertionError("Unexpected endpoint: " + request.endpoint().wireName());
             })) {
                 ToolCatalog catalog = ToolCatalog.load(environment, CompleteToolBindings.including(MAPPER, RuntimeToolModule.handlers(harness.session(), MAPPER, environment)), MAPPER);
 
@@ -423,8 +414,7 @@ class SessionRuntimeToolContractTest {
             try (var harness = new BridgeTestHarness(MAPPER, explicitEnvironment, (_, request) -> switch (request.endpoint().wireName()) {
                 case "status" -> RuntimeContractFixtures.status(request.id());
                 case "execute" -> success(request, 3);
-                default ->
-                        throw new AssertionError("Unexpected endpoint: " + request.endpoint().wireName());
+                default -> throw new AssertionError("Unexpected endpoint: " + request.endpoint().wireName());
             })) {
                 ToolCatalog catalog = ToolCatalog.load(explicitEnvironment, CompleteToolBindings.including(MAPPER, RuntimeToolModule.handlers(harness.session(), MAPPER, explicitEnvironment)), MAPPER);
 

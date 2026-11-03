@@ -5,9 +5,7 @@ package dev.mcdevmcp.packaging;
  * jpackage builds on that system, and its manifest can name the system but not the processor.
  */
 enum McpbPlatform {
-    WINDOWS("windows", "win32", "mcdev-mcp/mcdev-mcp.exe"),
-    LINUX("linux", "linux", "mcdev-mcp/bin/mcdev-mcp"),
-    MACOS("macos", "darwin", "mcdev-mcp.app/Contents/MacOS/mcdev-mcp");
+    WINDOWS("windows", "win32", "mcdev-mcp/mcdev-mcp.exe"), LINUX("linux", "linux", "mcdev-mcp/bin/mcdev-mcp"), MACOS("macos", "darwin", "mcdev-mcp.app/Contents/MacOS/mcdev-mcp");
 
     private final String id;
     private final String manifestName;

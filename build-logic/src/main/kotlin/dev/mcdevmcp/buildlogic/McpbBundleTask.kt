@@ -4,13 +4,7 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileSystemOperations
 import org.gradle.api.file.RegularFileProperty
-import org.gradle.api.tasks.InputDirectory
-import org.gradle.api.tasks.InputFile
-import org.gradle.api.tasks.OutputDirectory
-import org.gradle.api.tasks.OutputFile
-import org.gradle.api.tasks.PathSensitive
-import org.gradle.api.tasks.PathSensitivity
-import org.gradle.api.tasks.TaskAction
+import org.gradle.api.tasks.*
 import org.gradle.process.ExecOperations
 import java.nio.file.Files
 import java.nio.file.Path
@@ -83,12 +77,19 @@ abstract class McpbBundleTask @Inject constructor(
 
     private fun run(verb: String, from: Path, to: Path) {
         execOperations.exec {
-            commandLine("node", packer.get().asFile.absolutePath, verb, from.toAbsolutePath().toString(), to.toAbsolutePath().toString())
+            commandLine(
+                "node",
+                packer.get().asFile.absolutePath,
+                verb,
+                from.toAbsolutePath().toString(),
+                to.toAbsolutePath().toString()
+            )
         }
     }
 
     private fun files(root: Path): Set<String> = Files.walk(root).use { paths ->
-        paths.filter { path -> Files.isRegularFile(path) }.map { path -> root.relativize(path).invariantSeparatorsPathString }.toList().toSortedSet()
+        paths.filter { path -> Files.isRegularFile(path) }
+            .map { path -> root.relativize(path).invariantSeparatorsPathString }.toList().toSortedSet()
     }
 
     private companion object {

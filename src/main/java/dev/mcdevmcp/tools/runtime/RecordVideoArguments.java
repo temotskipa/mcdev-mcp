@@ -1,6 +1,7 @@
 package dev.mcdevmcp.tools.runtime;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonCreator.Mode;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.mcdevmcp.mcp.tool.api.InputProperty;
 
@@ -26,7 +27,7 @@ value record RecordVideoArguments(@InputProperty(description = "Number of frames
         }
     }
 
-    @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
+    @JsonCreator(mode = Mode.PROPERTIES)
     private static RecordVideoArguments fromJson(@JsonProperty(value = "frames", required = true) Integer frames, @JsonProperty("interval") RecordInterval interval, @JsonProperty("output") RecordVideoOutput output, @JsonProperty("gridCols") Integer gridCols, @JsonProperty("downscale") Integer downscale, @JsonProperty("quality") Double quality) {
         if (frames == null) {
             throw new IllegalArgumentException("frames must not be null");

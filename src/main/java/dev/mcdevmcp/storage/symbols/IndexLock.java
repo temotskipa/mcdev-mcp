@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Lock;
 
-public final class IndexLock implements AutoCloseable {
+public value class IndexLock implements AutoCloseable {
     private static final ConcurrentHashMap<Path, IndexLockState> LOCKS = new ConcurrentHashMap<>();
     private static final Duration RETRY_DELAY = Duration.ofMillis(25);
     private static final Duration MAX_MILLISECONDS = Duration.ofMillis(Long.MAX_VALUE);

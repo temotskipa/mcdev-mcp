@@ -3,11 +3,12 @@ package dev.mcdevmcp.app;
 import dev.mcdevmcp.storage.CacheCleaner;
 import dev.mcdevmcp.storage.PlatformPaths;
 import dev.mcdevmcp.storage.callgraph.CallgraphCleaner;
-import dev.mcdevmcp.storage.symbols.IndexCleaner;
 import dev.mcdevmcp.storage.migration.CachePathBoundary;
 import dev.mcdevmcp.storage.migration.VersionOperationLease;
 import dev.mcdevmcp.storage.model.MinecraftVersion;
+import dev.mcdevmcp.storage.symbols.IndexCleaner;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Spec;
 import reactor.util.annotation.NonNull;
@@ -43,7 +44,7 @@ public final class CleanCommand implements Callable<Integer> {
     private boolean all;
 
     @Spec
-    private picocli.CommandLine.Model.CommandSpec spec;
+    private CommandSpec spec;
 
     public CleanCommand(PlatformPaths paths) {
         this(paths, _ -> {

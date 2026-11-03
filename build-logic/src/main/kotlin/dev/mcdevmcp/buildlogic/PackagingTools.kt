@@ -1,7 +1,7 @@
 package dev.mcdevmcp.buildlogic
 
 import java.nio.file.Path
-import java.util.Locale
+import java.util.*
 
 /**
  * Platform facts shared by the tasks that drive the JDK's packaging tools.
@@ -30,7 +30,8 @@ object PackagingTools {
         "$operatingSystem-$arch"
     }
 
-    fun executable(home: Path, name: String): String = home.resolve("bin").resolve(if (windows) "$name.exe" else name).toAbsolutePath().toString()
+    fun executable(home: Path, name: String): String =
+        home.resolve("bin").resolve(if (windows) "$name.exe" else name).toAbsolutePath().toString()
 
     /** npm is a batch file on Windows, which a process can only start by its full name. */
     val npm: String = if (windows) "npm.cmd" else "npm"
