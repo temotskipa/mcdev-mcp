@@ -10,6 +10,9 @@ import dev.mcdevmcp.support.AppEnvironment;
 import io.modelcontextprotocol.json.McpJsonDefaults;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.json.TypeRef;
+import io.modelcontextprotocol.modern.McpSchema;
+import io.modelcontextprotocol.modern.McpSchema.ErrorCodes;
+import io.modelcontextprotocol.modern.McpSchema.MetaKeys;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -53,15 +56,12 @@ class McpStructuredOutputIntegrationTest {
             try (var server = McpSdkAdapter.startStdio(MAPPER, serverInput, serverToClient, definition, executor, () -> {
             }); var responses = new ResponseReader(clientOutput, clientOutput, serverToClient);
                  var writer = new OutputStreamWriter(clientToServer, StandardCharsets.UTF_8)) {
-                write(writer, request(1, "initialize", Map.of("protocolVersion", "2024-11-05", "capabilities", Map.of(), "clientInfo", Map.of("name", "output-test", "version", "1"))));
-                responses.read("initialize", clientOutput, serverToClient, clientToServer, serverInput, server);
-                write(writer, Map.of("jsonrpc", "2.0", "method", "notifications/initialized", "params", Map.of()));
                 write(writer, request(2, "tools/list", Map.of()));
                 Map<String, Object> tools = responses.read("tools/list", clientOutput, serverToClient, clientToServer, serverInput, server);
                 Map<String, Object> tool = MAPPER.convertValue(MAPPER.convertValue(tools.get("result"), MAP_TYPE).get("tools"), LIST_OF_MAPS_TYPE).stream().filter(candidate -> candidate.get("name").equals("mc_snapshot")).findFirst().orElseThrow();
                 assertNotNull(tool.get("outputSchema"));
                 write(writer, request(3, "tools/call", Map.of("name", "mc_snapshot", "arguments", Map.of())));
-                return MAPPER.convertValue(responses.read("tools/call", clientOutput, serverToClient, clientToServer, serverInput, server).get("result"), MAP_TYPE);
+                return responses.read("tools/call", clientOutput, serverToClient, clientToServer, serverInput, server);
             }
         }
     }
@@ -95,7 +95,9 @@ class McpStructuredOutputIntegrationTest {
         request.put("jsonrpc", "2.0");
         request.put("id", id);
         request.put("method", method);
-        request.put("params", params);
+        var withMeta = new LinkedHashMap<>(params);
+        withMeta.put("_meta", Map.of(MetaKeys.PROTOCOL_VERSION, McpSchema.LATEST_PROTOCOL_VERSION, MetaKeys.CLIENT_CAPABILITIES, Map.of()));
+        request.put("params", withMeta);
         return request;
     }
 
@@ -117,26 +119,20 @@ class McpStructuredOutputIntegrationTest {
     }
 
     @Test
-    void sdkOwnsMissingStructuredContentValidationAtTheStdioBoundary() throws Exception {
+    void sdkAnswersMissingStructuredContentAsAnInternalError() throws Exception {
         var output = ToolOutput.of(String.class, JsonValueSchema.of(Map.of("type", "string")));
         var definition = definition(output, ToolResult.text("plain result"));
 
-        Map<String, Object> result = call(definition);
-
-        assertTrue((Boolean) result.get("isError"));
-        assertEquals("Response missing structured content which is expected when calling tool with non-empty outputSchema", firstText(result));
+        assertInternalError(call(definition));
     }
 
     @Test
-    void sdkOwnsStructuredOutputSchemaValidationAtTheStdioBoundary() throws Exception {
+    void sdkAnswersStructuredContentOutsideTheOutputSchemaAsAnInternalError() throws Exception {
         var schema = JsonValueSchema.of(Map.of("type", "object", "properties", Map.of("expected", Map.of("type", "integer")), "required", List.of("expected")));
         var output = ToolOutput.of(String.class, schema);
         var definition = definition(output, ToolResult.structured("not an object", "invalid"));
 
-        Map<String, Object> result = call(definition);
-
-        assertTrue((Boolean) result.get("isError"));
-        assertTrue(firstText(result).startsWith("Tool (mc_snapshot) output validation failed:"));
+        assertInternalError(call(definition));
     }
 
     @Test
@@ -144,10 +140,18 @@ class McpStructuredOutputIntegrationTest {
         var output = ToolOutput.of(String.class, JsonValueSchema.of(Map.of("type", "object")));
         var definition = definition(output, ToolResult.error("expected tool failure"));
 
-        Map<String, Object> result = call(definition);
+        Map<String, Object> result = MAPPER.convertValue(call(definition).get("result"), MAP_TYPE);
 
         assertTrue((Boolean) result.get("isError"));
         assertEquals("expected tool failure", firstText(result));
+    }
+
+    // Output that breaks its declared schema is a server bug: the SDK keeps the details server-side.
+    private static void assertInternalError(Map<String, Object> response) {
+        assertFalse(response.containsKey("result"), () -> "expected an error: " + response);
+        Map<String, Object> error = MAPPER.convertValue(response.get("error"), MAP_TYPE);
+        assertEquals(ErrorCodes.INTERNAL_ERROR, error.get("code"));
+        assertEquals("Internal error", error.get("message"));
     }
 
     private static final class ResponseReader implements AutoCloseable {

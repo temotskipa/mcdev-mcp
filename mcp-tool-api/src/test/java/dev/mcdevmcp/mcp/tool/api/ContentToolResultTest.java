@@ -1,8 +1,8 @@
 package dev.mcdevmcp.mcp.tool.api;
 
-import io.modelcontextprotocol.spec.McpSchema.Content;
-import io.modelcontextprotocol.spec.McpSchema.ImageContent;
-import io.modelcontextprotocol.spec.McpSchema.TextContent;
+import io.modelcontextprotocol.modern.McpSchema.Content;
+import io.modelcontextprotocol.modern.McpSchema.ImageContent;
+import io.modelcontextprotocol.modern.McpSchema.TextContent;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

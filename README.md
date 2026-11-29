@@ -12,6 +12,11 @@ DebugBridge mod.
 - The plain JAR needs a Java 28 JDK, launched with `--enable-preview`. Java 28
   is an early-access build until its general availability in March 2027.
 - No Maven, Gradle, npm, or IDE subscription is required to run a release.
+- The MCP client must speak protocol version 2026-07-28. Claude Code 2.1.330,
+  Claude Desktop 6.28899 and Codex 0.170.0 do. The server does not offer the
+  older `initialize` handshake: a client that opens with it receives an
+  `UnsupportedProtocolVersion` error that lists the versions the server
+  supports.
 
 Preview bytecode is specific to Java 28; other JDK feature versions
 cannot run this release. The application image, which the MCPB bundle is

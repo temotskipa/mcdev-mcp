@@ -6,13 +6,16 @@ val catalog = extensions.getByType<VersionCatalogsExtension>().named("libs")
 val jacksonBom = "tools.jackson:jackson-bom:${catalog.findVersion("jackson3").get().requiredVersion}"
 val jsonSchemaValidator =
     "com.networknt:json-schema-validator:${catalog.findVersion("jsonSchemaValidator").get().requiredVersion}"
+val reactorCore = "io.projectreactor:reactor-core:${catalog.findVersion("reactor").get().requiredVersion}"
 
-// The SDK declares a Jackson release with open security advisories and the schema
-// validator built against it. Every source set resolves the releases the catalog names instead.
+// The SDK declares a Jackson release with open security advisories, the schema
+// validator built against it, and a release candidate of Reactor. Every source set
+// resolves the releases the catalog names instead.
 pluginManager.withPlugin("java") {
     extensions.getByType<SourceSetContainer>().configureEach {
         dependencies.add(implementationConfigurationName, dependencies.platform(jacksonBom))
         dependencies.constraints.add(implementationConfigurationName, jsonSchemaValidator)
+        dependencies.constraints.add(implementationConfigurationName, reactorCore)
     }
 }
 

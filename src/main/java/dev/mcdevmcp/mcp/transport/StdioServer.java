@@ -1,6 +1,7 @@
 package dev.mcdevmcp.mcp.transport;
 
-import io.modelcontextprotocol.server.McpAsyncServer;
+import io.modelcontextprotocol.modern.server.McpServer;
+import io.modelcontextprotocol.modern.server.transport.StdioMcpTransport;
 
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
@@ -9,29 +10,39 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public value class StdioServer implements AutoCloseable {
+    private static final Duration TRANSPORT_STOP_TIMEOUT = Duration.ofSeconds(10);
     private static final Duration EXECUTOR_STOP_TIMEOUT = Duration.ofSeconds(5);
 
-    private final McpAsyncServer server;
+    private final McpServer server;
+    private final StdioMcpTransport transport;
     private final ExecutorService blockingExecutor;
     private final CountDownLatch inputClosed;
     private final AutoCloseable ownedRuntime;
     private final AtomicBoolean closed = new AtomicBoolean();
 
-    StdioServer(McpAsyncServer server, ExecutorService blockingExecutor, CountDownLatch inputClosed, AutoCloseable ownedRuntime) {
+    private StdioServer(McpServer server, StdioMcpTransport transport, ExecutorService blockingExecutor, CountDownLatch inputClosed, AutoCloseable ownedRuntime) {
         this.server = server;
+        this.transport = transport;
         this.blockingExecutor = blockingExecutor;
         this.inputClosed = inputClosed;
         this.ownedRuntime = ownedRuntime;
+    }
+
+    /**
+     * Starts reading requests. The transport's lifetime ends when STDIN reaches its end or the server closes.
+     */
+    static StdioServer start(McpServer server, StdioMcpTransport transport, ExecutorService blockingExecutor, AutoCloseable ownedRuntime) {
+        var inputClosed = new CountDownLatch(1);
+        transport.start().subscribe(_ -> {
+        }, _ -> inputClosed.countDown(), inputClosed::countDown);
+        return new StdioServer(server, transport, blockingExecutor, inputClosed, ownedRuntime);
     }
 
     private static Throwable close(AutoCloseable closeable, Throwable failure) {
         try {
             closeable.close();
         } catch (Throwable exception) {
-            if (failure == null) {
-                return exception;
-            }
-            failure.addSuppressed(exception);
+            return addFailure(failure, exception);
         }
         return failure;
     }
@@ -77,9 +88,14 @@ public value class StdioServer implements AutoCloseable {
         }
         Throwable failure = null;
         try {
-            server.close();
+            server.closeGracefully();
         } catch (Throwable exception) {
             failure = exception;
+        }
+        try {
+            transport.closeGracefully().block(TRANSPORT_STOP_TIMEOUT);
+        } catch (Throwable exception) {
+            failure = addFailure(failure, new IllegalStateException("STDIO MCP transport did not stop within " + TRANSPORT_STOP_TIMEOUT, exception));
         }
         failure = close(ownedRuntime, failure);
         failure = closeExecutor(blockingExecutor, failure);

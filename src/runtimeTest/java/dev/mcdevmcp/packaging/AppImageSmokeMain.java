@@ -30,7 +30,7 @@ final class AppImageSmokeMain {
         require(version.equals(reportedVersion(work, launcher)), "The launcher does not report version " + version);
 
         var sessions = PackagedLauncher.coldThenCached(work, image, List.of(launcher.toString(), "serve"), Map.of());
-        System.out.printf("Application image answered initialize after %d ms without a startup cache and %d ms with one.%n", sessions.cold().answeredMillis(), sessions.cached().answeredMillis());
+        System.out.printf("Application image answered server/discover after %d ms without a startup cache and %d ms with one.%n", sessions.cold().answeredMillis(), sessions.cached().answeredMillis());
     }
 
     private static Path launcher(Path image) {

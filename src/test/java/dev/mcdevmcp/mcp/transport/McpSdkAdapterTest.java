@@ -7,10 +7,13 @@ import dev.mcdevmcp.support.AppEnvironment;
 import io.modelcontextprotocol.json.McpJsonDefaults;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.json.TypeRef;
-import io.modelcontextprotocol.server.McpServerFeatures;
-import io.modelcontextprotocol.spec.McpSchema;
+import io.modelcontextprotocol.modern.McpException;
+import io.modelcontextprotocol.modern.McpSchema;
+import io.modelcontextprotocol.modern.server.McpAsyncResponse;
 import org.junit.jupiter.api.Test;
+import reactor.core.publisher.Mono;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -23,9 +26,24 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class McpSdkAdapterTest {
     private static final McpJsonMapper MAPPER = McpJsonDefaults.getMapper();
+    private static final Duration TIMEOUT = Duration.ofSeconds(5);
+    private static final String PYTHON_GUIDE = "mcdev://guides/python-scripting";
 
     private static ToolInput<?> declaredInput() {
         return ToolDeclarations.all().stream().filter(declaration -> declaration.name().equals("mc_snapshot")).findFirst().orElseThrow().input();
+    }
+
+    private static <T> T await(Mono<T> mono) throws Exception {
+        T value = mono.toFuture().get(5, TimeUnit.SECONDS);
+        assertNotNull(value, "the Mono completed without a value");
+        return value;
+    }
+
+    private static <O> O completed(McpAsyncResponse<O> response) {
+        if (response instanceof McpAsyncResponse.Result<O> result) {
+            return result.result();
+        }
+        return fail("Expected a plain result, not " + response);
     }
 
     @Test
@@ -38,13 +56,47 @@ class McpSdkAdapterTest {
 
         try (var executor = Executors.newThreadPerTaskExecutor(recordingFactory)) {
             var adapter = new McpSdkAdapter(MAPPER, executor);
-            McpServerFeatures.AsyncResourceSpecification resource = adapter.resources(new ResourceCatalog()).getFirst();
+            var resource = adapter.resources(new ResourceCatalog()).find(null, PYTHON_GUIDE).block(TIMEOUT);
+            assertNotNull(resource);
             var subscribingThread = Thread.currentThread();
-            var result = resource.readHandler().apply(null, McpSchema.ReadResourceRequest.builder("mcdev://guides/python-scripting").build()).toFuture().get(5, TimeUnit.SECONDS);
+            var response = await(resource.handler().read(null, McpSchema.ReadResourceRequest.builder(PYTHON_GUIDE).build()));
+            var result = assertInstanceOf(McpSchema.ReadResourceResult.class, completed(response));
 
-            assertEquals("mcdev://guides/python-scripting", result.contents().getFirst().uri());
+            assertEquals(PYTHON_GUIDE, result.contents().getFirst().uri());
             assertTrue(executingThread.get().isVirtual());
             assertNotEquals(subscribingThread, executingThread.get());
+        }
+    }
+
+    @Test
+    void listsEveryGuideOnOnePageAndFindsOnlyListedUris() {
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var catalog = new ResourceCatalog();
+            var resources = new McpSdkAdapter(MAPPER, executor).resources(catalog);
+
+            var page = resources.list(null, null).block(TIMEOUT);
+            assertNotNull(page);
+            assertEquals(catalog.definitions().stream().map(definition -> definition.uri().toString()).toList(), page.resources().stream().map(McpSchema.Resource::uri).toList());
+            assertNull(page.nextCursor());
+            assertNull(resources.find(null, "mcdev://guides/not-present").block(TIMEOUT));
+            var failure = assertThrows(McpException.class, () -> resources.list(null, "next").block(TIMEOUT));
+            assertEquals(McpSchema.ErrorCodes.INVALID_PARAMS, failure.error().code());
+        }
+    }
+
+    @Test
+    void listsEnabledToolsInCatalogOrderOnOnePageAndRejectsCursors() {
+        var catalog = ToolCatalog.load(new AppEnvironment(Map.of()), CompleteToolBindings.including(MAPPER, Map.of()), MAPPER);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var tools = new McpSdkAdapter(MAPPER, executor).tools(catalog);
+
+            var page = tools.list(null, null).block(TIMEOUT);
+            assertNotNull(page);
+            assertEquals(catalog.enabledDefinitions().stream().map(ToolDefinition::name).toList(), page.tools().stream().map(McpSchema.Tool::name).toList());
+            assertNull(page.nextCursor());
+            assertNull(tools.find(null, "not_a_tool").block(TIMEOUT));
+            var failure = assertThrows(McpException.class, () -> tools.list(null, "next").block(TIMEOUT));
+            assertEquals(McpSchema.ErrorCodes.INVALID_PARAMS, failure.error().code());
         }
     }
 
@@ -58,7 +110,7 @@ class McpSdkAdapterTest {
         }), ToolAvailability.ALWAYS);
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            var result = new McpSdkAdapter(MAPPER, executor).callHandler(definition).apply(null, McpSchema.CallToolRequest.builder("mc_snapshot").build()).toFuture().get(5, TimeUnit.SECONDS);
+            var result = await(new McpSdkAdapter(MAPPER, executor).call(definition, McpSchema.CallToolRequest.builder("mc_snapshot").build()));
 
             assertEquals(new TestEmptyArguments(), received.get(5, TimeUnit.SECONDS));
             assertNull(result.isError());
@@ -73,7 +125,7 @@ class McpSdkAdapterTest {
         var definition = new ToolDefinition("image", "image", ToolBinding.content(input, (_, _) -> ToolHandlers.completed(ToolResult.content(List.of(imageContent), false))), ToolAvailability.ALWAYS);
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            var result = new McpSdkAdapter(MAPPER, executor).callHandler(definition).apply(null, McpSchema.CallToolRequest.builder("image").arguments(Map.of()).build()).toFuture().get(5, TimeUnit.SECONDS);
+            var result = await(new McpSdkAdapter(MAPPER, executor).call(definition, McpSchema.CallToolRequest.builder("image").arguments(Map.of()).build()));
 
             var image = assertInstanceOf(McpSchema.ImageContent.class, result.content().getFirst());
             assertSame(imageContent, image);
@@ -90,13 +142,13 @@ class McpSdkAdapterTest {
         var audio = McpSchema.AudioContent.builder("YXVkaW8=", "audio/wav").build();
         var embeddedText = McpSchema.EmbeddedResource.builder(McpSchema.TextResourceContents.builder("mcdev://text", "embedded text").mimeType("text/plain").build()).build();
         var embeddedBlob = McpSchema.EmbeddedResource.builder(McpSchema.BlobResourceContents.builder("mcdev://blob", "YmxvYg==").mimeType("application/octet-stream").build()).build();
-        var link = McpSchema.ResourceLink.builder().name("manual").title("Manual").uri("mcdev://manual").description("A manual").mimeType("text/markdown").size(12L).build();
+        var link = McpSchema.ResourceLink.builder("mcdev://manual", "manual").title("Manual").description("A manual").mimeType("text/markdown").size(12L).build();
         List<McpSchema.Content> supplied = List.of(text, image, audio, embeddedText, embeddedBlob, link);
         var input = ToolInput.of(TestEmptyArguments.class, RecordInputSchemaFactory.standard());
         var definition = new ToolDefinition("all-content", "all-content", ToolBinding.content(input, (_, _) -> ToolHandlers.completed(ToolResult.content(supplied, false))), ToolAvailability.ALWAYS);
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            var result = new McpSdkAdapter(MAPPER, executor).callHandler(definition).apply(null, McpSchema.CallToolRequest.builder("all-content").arguments(Map.of()).build()).toFuture().get(5, TimeUnit.SECONDS);
+            var result = await(new McpSdkAdapter(MAPPER, executor).call(definition, McpSchema.CallToolRequest.builder("all-content").arguments(Map.of()).build()));
 
             assertEquals(supplied.size(), result.content().size());
             for (int index = 0; index < supplied.size(); index++) {
@@ -127,7 +179,7 @@ class McpSdkAdapterTest {
         }), ToolAvailability.ALWAYS);
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            var result = new McpSdkAdapter(MAPPER, executor).callHandler(definition).apply(null, McpSchema.CallToolRequest.builder("inventory").arguments(Map.of()).build()).toFuture().get(5, TimeUnit.SECONDS);
+            var result = await(new McpSdkAdapter(MAPPER, executor).call(definition, McpSchema.CallToolRequest.builder("inventory").arguments(Map.of()).build()));
 
             assertSame(value, result.structuredContent());
             assertEquals("minecraft:diamond x3", assertInstanceOf(McpSchema.TextContent.class, result.content().getFirst()).text());
@@ -144,11 +196,11 @@ class McpSdkAdapterTest {
             called.set(true);
             return ToolHandlers.completed(ToolResult.text("ok"));
         });
-        var catalog = ToolCatalog.load(new AppEnvironment(Map.of()), CompleteToolBindings.including(MAPPER, Map.of("mc_snapshot", binding)), MAPPER);
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            var tool = new McpSdkAdapter(MAPPER, executor).tools(catalog).stream().filter(specification -> specification.tool().name().equals("mc_snapshot")).findFirst().orElseThrow().tool();
-            assertEquals(schema, tool.outputSchema());
+            var tool = new McpSdkAdapter(MAPPER, executor).tools(ToolCatalog.load(new AppEnvironment(Map.of()), CompleteToolBindings.including(MAPPER, Map.of("mc_snapshot", binding)), MAPPER)).find(null, "mc_snapshot").block(TIMEOUT);
+            assertNotNull(tool);
+            assertEquals(schema, tool.definition().outputSchema());
         }
         assertNull(called.get());
     }
@@ -176,7 +228,7 @@ class McpSdkAdapterTest {
         var definition = new ToolDefinition("mismatch", "mismatch", ToolBinding.output(input, output, (_, _) -> ToolHandlers.completed(ToolResult.structured(value, "mismatch"))), ToolAvailability.ALWAYS);
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            var result = new McpSdkAdapter(MAPPER, executor).callHandler(definition).apply(null, McpSchema.CallToolRequest.builder("mismatch").arguments(Map.of()).build()).toFuture().get(5, TimeUnit.SECONDS);
+            var result = await(new McpSdkAdapter(MAPPER, executor).call(definition, McpSchema.CallToolRequest.builder("mismatch").arguments(Map.of()).build()));
 
             assertSame(value, result.structuredContent());
             assertNull(result.isError());
@@ -191,7 +243,7 @@ class McpSdkAdapterTest {
         var definition = new ToolDefinition("error-mismatch", "error-mismatch", ToolBinding.output(input, output, (_, _) -> ToolHandlers.completed(new StructuredToolResult<>(List.of(McpSchema.TextContent.builder("error").build()), value, true))), ToolAvailability.ALWAYS);
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            var result = new McpSdkAdapter(MAPPER, executor).callHandler(definition).apply(null, McpSchema.CallToolRequest.builder("error-mismatch").arguments(Map.of()).build()).toFuture().get(5, TimeUnit.SECONDS);
+            var result = await(new McpSdkAdapter(MAPPER, executor).call(definition, McpSchema.CallToolRequest.builder("error-mismatch").arguments(Map.of()).build()));
 
             assertTrue(result.isError());
             assertSame(value, result.structuredContent());
@@ -209,7 +261,7 @@ class McpSdkAdapterTest {
         var definition = new ToolDefinition("equal", "equal", ToolBinding.output(input, output, (_, _) -> ToolHandlers.completed(ToolResult.structured(value, "equal"))), ToolAvailability.ALWAYS);
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            var result = new McpSdkAdapter(mapper, executor).callHandler(definition).apply(null, McpSchema.CallToolRequest.builder("equal").arguments(Map.of()).build()).toFuture().get(5, TimeUnit.SECONDS);
+            var result = await(new McpSdkAdapter(mapper, executor).call(definition, McpSchema.CallToolRequest.builder("equal").arguments(Map.of()).build()));
 
             assertSame(value, result.structuredContent());
             assertEquals(1, mapper.convertValueCalls(), "only the input decode should use mapper conversion");

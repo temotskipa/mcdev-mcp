@@ -2,7 +2,7 @@ package dev.mcdevmcp.mcp.tool.api.smoke;
 
 import dev.mcdevmcp.mcp.tool.api.*;
 import io.modelcontextprotocol.json.McpJsonDefaults;
-import io.modelcontextprotocol.spec.McpSchema;
+import io.modelcontextprotocol.modern.McpSchema;
 
 import java.util.Map;
 

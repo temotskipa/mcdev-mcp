@@ -48,7 +48,7 @@ final class McpbBundleSmokeMain {
             require(exchange.serverVersion().equals(manifest.get("version")), "The server reports version " + exchange.serverVersion());
             require(exchange.tools().equals(catalog), "The server lists other tools than the manifest: " + exchange.tools());
         }
-        System.out.printf("MCPB bundle answered initialize after %d ms without a startup cache and %d ms with one.%n", sessions.cold().answeredMillis(), sessions.cached().answeredMillis());
+        System.out.printf("MCPB bundle answered server/discover after %d ms without a startup cache and %d ms with one.%n", sessions.cold().answeredMillis(), sessions.cached().answeredMillis());
     }
 
     /**

@@ -2,7 +2,7 @@ package dev.mcdevmcp.storage.symbols;
 
 import dev.mcdevmcp.storage.PlatformPaths;
 import dev.mcdevmcp.storage.model.MinecraftVersion;
-import reactor.util.annotation.NonNull;
+import org.jspecify.annotations.NonNull;
 
 import java.io.IOException;
 import java.nio.file.*;

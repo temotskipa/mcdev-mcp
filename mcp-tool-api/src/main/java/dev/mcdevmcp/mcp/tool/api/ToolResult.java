@@ -1,7 +1,7 @@
 package dev.mcdevmcp.mcp.tool.api;
 
-import io.modelcontextprotocol.spec.McpSchema.Content;
-import io.modelcontextprotocol.spec.McpSchema.TextContent;
+import io.modelcontextprotocol.modern.McpSchema.Content;
+import io.modelcontextprotocol.modern.McpSchema.TextContent;
 
 import java.util.List;
 import java.util.Objects;
@@ -12,7 +12,7 @@ import java.util.Optional;
 public sealed interface ToolResult<O> permits ContentToolResult, StructuredToolResult {
     static <O> ContentToolResult<O> content(List<? extends Content> content, boolean isError) {
         Objects.requireNonNull(content, "content");
-        return new ContentToolResult<>(content.stream().map(value -> Objects.requireNonNull(value, "content element")).map(Content.class::cast).toList(), isError);
+        return new ContentToolResult<>(content.stream().map(value -> Objects.requireNonNull(value, "content element")).toList(), isError);
     }
 
     static <O> ContentToolResult<O> text(String text) {

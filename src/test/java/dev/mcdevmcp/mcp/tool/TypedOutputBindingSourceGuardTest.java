@@ -137,9 +137,9 @@ class TypedOutputBindingSourceGuardTest {
     void resultMetadataGuardRejectsReintroducedDeclarations() throws IOException {
         assertResultMetadataRejected("package dev.mcdevmcp.mcp.tool.api; interface ToolResult<O> { static <O> O structured(Class<O> type, O value, String text) { return value; } }", "structured factory");
         assertResultMetadataRejected("package dev.mcdevmcp.mcp.tool.api; interface ToolResult<O> { static <O> StructuredToolResult<O> structured(JsonType<O> type, String text) { return null; } }", "structured factory");
-        assertResultMetadataRejected("package dev.mcdevmcp.mcp.tool.api; record StructuredToolResult<T>(java.util.List<io.modelcontextprotocol.spec.McpSchema.Content> content, Object structured" + "Type, T value, boolean error) {}", "constructor metadata");
-        assertResultMetadataRejected("package dev.mcdevmcp.mcp.tool.api; record StructuredToolResult<T>(java.util.List<io.modelcontextprotocol.spec.McpSchema.Content> content, JsonType<T> type, T value) {}", "constructor metadata");
-        assertResultMetadataRejected("package dev.mcdevmcp.mcp.tool.api; record StructuredToolResult<T>(java.util.List<io.modelcontextprotocol.spec.McpSchema.Content> content, T value, boolean error) { Object structured" + "Type() { return null; } }", "type metadata");
+        assertResultMetadataRejected("package dev.mcdevmcp.mcp.tool.api; record StructuredToolResult<T>(java.util.List<io.modelcontextprotocol.modern.McpSchema.Content> content, Object structured" + "Type, T value, boolean error) {}", "constructor metadata");
+        assertResultMetadataRejected("package dev.mcdevmcp.mcp.tool.api; record StructuredToolResult<T>(java.util.List<io.modelcontextprotocol.modern.McpSchema.Content> content, JsonType<T> type, T value) {}", "constructor metadata");
+        assertResultMetadataRejected("package dev.mcdevmcp.mcp.tool.api; record StructuredToolResult<T>(java.util.List<io.modelcontextprotocol.modern.McpSchema.Content> content, T value, boolean error) { Object structured" + "Type() { return null; } }", "type metadata");
     }
 
     private void assertRejected(String sourceText, String label) throws IOException {
@@ -278,7 +278,7 @@ class TypedOutputBindingSourceGuardTest {
     private static final class ResultMetadataScanner extends TreePathScanner<Void, Path> {
         private static final String TOOL_RESULT = "dev.mcdevmcp.mcp.tool.api.ToolResult";
         private static final String STRUCTURED_RESULT = "dev.mcdevmcp.mcp.tool.api.StructuredToolResult";
-        private static final String CONTENT = "io.modelcontextprotocol.spec.McpSchema.Content";
+        private static final String CONTENT = "io.modelcontextprotocol.modern.McpSchema.Content";
         private final Trees trees;
         private final Types types;
 

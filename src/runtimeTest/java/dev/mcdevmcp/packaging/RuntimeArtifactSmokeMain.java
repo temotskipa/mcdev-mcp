@@ -13,7 +13,9 @@ import dev.mcdevmcp.support.RequiredRuntime;
 import dev.mcdevmcp.support.ScopeOutcomes;
 import io.modelcontextprotocol.json.McpJsonDefaults;
 import io.modelcontextprotocol.json.TypeRef;
-import reactor.util.annotation.NonNull;
+import io.modelcontextprotocol.modern.McpSchema;
+import io.modelcontextprotocol.modern.McpSchema.MetaKeys;
+import org.jspecify.annotations.NonNull;
 
 import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
@@ -221,7 +223,6 @@ public final class RuntimeArtifactSmokeMain {
         output.closeEntry();
     }
 
-    @SuppressWarnings("preview")
     private static void verifyJarCli(Path jar, String version) throws Exception {
         Process process = new ProcessBuilder(javaExecutable(), "--enable-preview", "-jar", jar.toString(), "--version").start();
         try (var scope = StructuredTaskScope.open(StructuredTaskScope.Joiner.awaitAllSuccessfulOrThrow(), config -> config.withName("runtime-artifact-cli").withTimeout(PROCESS_TIMEOUT))) {
@@ -242,7 +243,6 @@ public final class RuntimeArtifactSmokeMain {
         }
     }
 
-    @SuppressWarnings("preview")
     private static void verifyStdio(Path jar, String version) throws Exception {
         Path runtimeHome = Files.createTempDirectory("mcdev-mcp-runtime-stdio");
         ProcessBuilder builder = new ProcessBuilder(javaExecutable(), "--enable-preview", "-Duser.home=" + runtimeHome, "-jar", jar.toString(), "serve");
@@ -256,17 +256,16 @@ public final class RuntimeArtifactSmokeMain {
              var input = new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8)) {
             var errors = scope.fork(() -> new String(process.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
             try {
-                write(input, request(1, "initialize", Map.of("protocolVersion", "2024-11-05", "capabilities", Map.of(), "clientInfo", Map.of("name", "runtime-artifact-smoke", "version", "1"))));
-                Map<String, Object> initialize = readResponse(output, "initialize");
-                verifyResponseEnvelope(initialize, 1);
-                Map<String, Object> initializeResult = requiredMap(initialize, "result");
-                require("2024-11-05".equals(initializeResult.get("protocolVersion")), "Exact JAR negotiated an unexpected MCP protocol version");
-                Map<String, Object> serverInfo = requiredMap(initializeResult, "serverInfo");
-                require("mcdev-mcp".equals(serverInfo.get("name")), "Exact JAR initialize returned the wrong server name");
-                require(version.equals(serverInfo.get("version")), "Exact JAR initialize version differs from its manifest");
+                write(input, request(1, McpSchema.METHOD_SERVER_DISCOVER, Map.of()));
+                Map<String, Object> discover = readResponse(output, "server/discover");
+                verifyResponseEnvelope(discover, 1);
+                Map<String, Object> discoverResult = requiredMap(discover, "result");
+                require(List.of(McpSchema.LATEST_PROTOCOL_VERSION).equals(discoverResult.get("supportedVersions")), "Exact JAR supports an unexpected set of MCP protocol versions");
+                Map<String, Object> serverInfo = requiredMap(requiredMap(discoverResult, "_meta"), MetaKeys.SERVER_INFO);
+                require("mcdev-mcp".equals(serverInfo.get("name")), "Exact JAR server/discover returned the wrong server name");
+                require(version.equals(serverInfo.get("version")), "Exact JAR server/discover version differs from its manifest");
 
-                write(input, Map.of("jsonrpc", "2.0", "method", "notifications/initialized", "params", Map.of()));
-                write(input, request(2, "tools/list", Map.of()));
+                write(input, request(2, McpSchema.METHOD_TOOLS_LIST, Map.of()));
                 Map<String, Object> toolsResponse = readResponse(output, "tools/list");
                 verifyResponseEnvelope(toolsResponse, 2);
                 List<Map<String, Object>> actualTools = requiredTools(requiredMap(toolsResponse, "result"));
@@ -277,7 +276,7 @@ public final class RuntimeArtifactSmokeMain {
                 process.getOutputStream().close();
                 require(process.waitFor(PROCESS_TIMEOUT.toNanos(), TimeUnit.NANOSECONDS), "Exact JAR STDIO server did not stop after stdin closed");
                 require(process.exitValue() == 0, "Exact JAR STDIO server exited with " + process.exitValue());
-                require(output.lines().toList().isEmpty(), "Exact JAR STDIO server emitted trailing protocol output");
+                require(output.lines().findFirst().isEmpty(), "Exact JAR STDIO server emitted trailing protocol output");
             } finally {
                 scope.join();
             }
@@ -305,7 +304,9 @@ public final class RuntimeArtifactSmokeMain {
     }
 
     private static Map<String, Object> request(int id, String method, Map<String, Object> parameters) {
-        return Map.of("jsonrpc", "2.0", "id", id, "method", method, "params", parameters);
+        var withMeta = new LinkedHashMap<>(parameters);
+        withMeta.put("_meta", Map.of(MetaKeys.PROTOCOL_VERSION, McpSchema.LATEST_PROTOCOL_VERSION, MetaKeys.CLIENT_CAPABILITIES, Map.of(), MetaKeys.CLIENT_INFO, Map.of("name", "runtime-artifact-smoke", "version", "1")));
+        return Map.of("jsonrpc", "2.0", "id", id, "method", method, "params", withMeta);
     }
 
     private static void write(OutputStreamWriter writer, Map<String, Object> message) throws IOException {
@@ -314,7 +315,6 @@ public final class RuntimeArtifactSmokeMain {
         writer.flush();
     }
 
-    @SuppressWarnings("preview")
     private static Map<String, Object> readResponse(BufferedReader output, String operation) throws Exception {
         try (var scope = StructuredTaskScope.open(StructuredTaskScope.Joiner.<String>anySuccessfulOrThrow(), config -> config.withName("runtime-artifact-read").withTimeout(PROCESS_TIMEOUT))) {
             scope.fork(output::readLine);

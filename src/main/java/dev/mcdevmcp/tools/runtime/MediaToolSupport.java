@@ -4,7 +4,7 @@ import dev.mcdevmcp.bridge.*;
 import dev.mcdevmcp.bridge.payload.*;
 import dev.mcdevmcp.mcp.tool.api.ContentToolResult;
 import dev.mcdevmcp.mcp.tool.api.ToolResult;
-import io.modelcontextprotocol.spec.McpSchema;
+import io.modelcontextprotocol.modern.McpSchema;
 
 import java.nio.file.Path;
 import java.time.Duration;

@@ -9,6 +9,7 @@ open module dev.mcdevmcp {
     requires net.fabricmc.mappingio;
     requires org.slf4j;
     requires org.slf4j.nop;
+    requires static org.jspecify;
     requires java.net.http;
     requires java.naming;
     requires java.logging;

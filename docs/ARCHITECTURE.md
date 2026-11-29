@@ -8,7 +8,7 @@ the human-facing CLI and the STDIO MCP server:
 ```text
 MCP client
   -> java -jar mcdev-mcp-<version>.jar serve
-     -> official MCP Java SDK
+     -> official MCP Java SDK (stateless 2026-07-28 server)
      -> typed tool and resource catalogs
      -> static-analysis services
      -> DebugBridge WebSocket client
@@ -18,6 +18,27 @@ The server has no analysis worker processes and no internal serialization
 protocol. Filesystem and index work runs on virtual threads with explicit
 cancellation. DebugBridge remains an independent mod and therefore remains a
 real JSON/WebSocket boundary.
+
+## MCP Protocol
+
+`McpSdkAdapter` builds the SDK's stateless server from
+`io.modelcontextprotocol.modern` and serves it over the SDK's STDIO transport.
+It speaks MCP 2026-07-28 only:
+
+- There is no session and no `initialize` handshake. Every request names its
+  protocol version and client capabilities in `params._meta`; `server/discover`
+  returns the supported versions, capabilities and instructions, and every
+  result carries the server's name and version in `_meta`. A client that opens
+  with `initialize` receives an `UnsupportedProtocolVersion` error listing the
+  supported versions.
+- Requests are answered concurrently, and `notifications/cancelled` cancels a
+  running tool call, whose handler sees it through `ToolCancellation`.
+- The enabled tools and the guide resources are fixed for the life of a
+  process, so each list is a single page with no cursor and no cache lifetime.
+- Unknown tools, resources and methods are JSON-RPC errors. Arguments that fail
+  the input schema are a tool error the model can correct. A result whose
+  `structuredContent` is missing or breaks the declared output schema is a
+  server bug and is answered as an internal error.
 
 ## Package Boundaries
 
@@ -55,7 +76,8 @@ declared once in `gradle/libs.versions.toml`.
 `mcp-tool-api` is an explicit JPMS module named
 `dev.mcdevmcp.mcp.tool.api`. Its public descriptor exports generated JSON object
 schemas, `ToolInput<A>` decode tokens, the logical JSON type registry, generic
-`ToolBinding`/`ToolHandlers` execution, SDK `McpSchema.Content` results, and
+`ToolBinding`/`ToolHandlers` execution, the SDK's 2026-07-28
+`McpSchema.Content` results, and
 `StructuredToolResult<T>` values. Java type metadata stays server-side; JSON
 Schema describes semantic shape only. Catalogs, availability, transport, and
 Minecraft-domain values stay in the root application. `tools.json` retains names
@@ -165,10 +187,13 @@ publishing job receives release write permission.
 
 ## Compatibility Evidence
 
-The 2.2.1 Node release, at the commit recorded in `contracts/node-oracle.json`,
-is the reference the Java server was ported from. No test runs it: the CLI and
-the MCP surface are held in place by the recorded fixtures under
-`src/test/resources/contracts`.
+The 2.2.1 Node release, at commit `7b98bdb` of the original repository's
+`master`, is the reference the Java server was ported from. No test runs it:
+the CLI and the MCP surface are held in place by the recorded fixtures under
+`src/test/resources/contracts`. The tool and resource lists, tool results and
+CLI output still match that release. The protocol around them does not: the
+Node release spoke the `initialize` handshake, and `server-discover.json`
+records the Java server's 2026-07-28 discovery instead.
 
 DebugBridge protocol fixtures are captured from the 2.0.0 baseline. Envelope
 and endpoint compatibility is tested locally; live Minecraft behavior remains

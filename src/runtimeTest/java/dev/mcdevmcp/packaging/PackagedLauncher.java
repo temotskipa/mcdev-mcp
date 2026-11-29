@@ -3,7 +3,9 @@ package dev.mcdevmcp.packaging;
 import io.modelcontextprotocol.json.McpJsonDefaults;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.json.TypeRef;
-import reactor.util.annotation.NonNull;
+import io.modelcontextprotocol.modern.McpSchema;
+import io.modelcontextprotocol.modern.McpSchema.MetaKeys;
+import org.jspecify.annotations.NonNull;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -32,7 +34,6 @@ final class PackagedLauncher {
     private static final McpJsonMapper JSON = McpJsonDefaults.getMapper();
     private static final TypeRef<Map<String, Object>> MESSAGE = new TypeRef<>() {
     };
-    private static final List<String> EXCHANGE = List.of("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"packaged-launcher-smoke\",\"version\":\"1\"}}}", "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}", "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\",\"params\":{}}");
 
     private PackagedLauncher() {
     }
@@ -95,7 +96,6 @@ final class PackagedLauncher {
         }
     }
 
-    @SuppressWarnings("preview")
     private static Exchange session(Path work, List<String> command, Map<String, String> environment, String label) throws Exception {
         Path errors = work.resolve(label + "-stderr.txt");
         ProcessBuilder builder = command(work, command).redirectError(errors.toFile());
@@ -119,26 +119,46 @@ final class PackagedLauncher {
         return exchanged;
     }
 
+    private static String request(int id, String method) throws IOException {
+        Map<String, Object> meta = Map.of(MetaKeys.PROTOCOL_VERSION, McpSchema.LATEST_PROTOCOL_VERSION, MetaKeys.CLIENT_CAPABILITIES, Map.of(), MetaKeys.CLIENT_INFO, Map.of("name", "packaged-launcher-smoke", "version", "1"));
+        return JSON.writeValueAsString(Map.of("jsonrpc", "2.0", "id", id, "method", method, "params", Map.of("_meta", meta)));
+    }
+
+    // The server answers concurrently, so responses are matched to their requests by id.
     private static Exchange converse(Process process, long started) throws IOException {
         try (Writer writer = process.outputWriter(StandardCharsets.UTF_8);
              BufferedReader reader = process.inputReader(StandardCharsets.UTF_8)) {
-            for (String message : EXCHANGE) {
-                writer.write(message);
-                writer.write('\n');
-            }
+            writer.write(request(1, McpSchema.METHOD_SERVER_DISCOVER));
+            writer.write('\n');
+            writer.write(request(2, McpSchema.METHOD_TOOLS_LIST));
+            writer.write('\n');
             writer.flush();
-            Map<String, Object> initialized = JSON.readValue(requireLine(reader), MESSAGE);
-            long answered = Duration.ofNanos(System.nanoTime() - started).toMillis();
-            require(initialized.get("result") instanceof Map<?, ?> result && result.get("serverInfo") instanceof Map<?, ?>, "initialize did not succeed: " + initialized);
-            Map<String, Object> listed = JSON.readValue(requireLine(reader), MESSAGE);
+            Map<String, Object> discovered = null;
+            Map<String, Object> listed = null;
+            long answered = 0;
+            while (discovered == null || listed == null) {
+                Map<String, Object> message = JSON.readValue(requireLine(reader), MESSAGE);
+                int id = message.get("id") instanceof Number number ? number.intValue() : 0;
+                if (id == 1) {
+                    answered = Duration.ofNanos(System.nanoTime() - started).toMillis();
+                    discovered = message;
+                }
+                else if (id == 2) {
+                    listed = message;
+                }
+                else {
+                    throw new IllegalStateException("Unexpected message: " + message);
+                }
+            }
+            require(discovered.get("result") instanceof Map<?, ?> result && result.get("supportedVersions") instanceof List<?> versions && versions.contains(McpSchema.LATEST_PROTOCOL_VERSION), "server/discover did not succeed: " + discovered);
             List<String> tools = toolNames(listed);
             require(!tools.isEmpty(), "tools/list returned no tools: " + listed);
-            return new Exchange(answered, serverField(initialized, "name"), serverField(initialized, "version"), tools);
+            return new Exchange(answered, serverField(discovered, "name"), serverField(discovered, "version"), tools);
         }
     }
 
-    private static String serverField(Map<String, Object> initialized, String field) {
-        return initialized.get("result") instanceof Map<?, ?> result && result.get("serverInfo") instanceof Map<?, ?> server && server.get(field) instanceof String value ? value : "";
+    private static String serverField(Map<String, Object> response, String field) {
+        return response.get("result") instanceof Map<?, ?> result && result.get("_meta") instanceof Map<?, ?> meta && meta.get(MetaKeys.SERVER_INFO) instanceof Map<?, ?> server && server.get(field) instanceof String value ? value : "";
     }
 
     private static List<String> toolNames(Map<String, Object> listed) {
@@ -193,7 +213,7 @@ final class PackagedLauncher {
     }
 
     /**
-     * What one session reported: how long the launcher took to answer {@code initialize}, the
+     * What one session reported: how long the launcher took to answer {@code server/discover}, the
      * server it identified itself as, and the sorted names of the tools it listed.
      */
     value record Exchange(long answeredMillis, String serverName, String serverVersion, List<String> tools) {

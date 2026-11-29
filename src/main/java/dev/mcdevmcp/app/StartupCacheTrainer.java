@@ -3,6 +3,8 @@ package dev.mcdevmcp.app;
 import io.modelcontextprotocol.json.McpJsonDefaults;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.json.TypeRef;
+import io.modelcontextprotocol.modern.McpSchema;
+import io.modelcontextprotocol.modern.McpSchema.MetaKeys;
 import jdk.management.HotSpotAOTCacheMXBean;
 
 import java.io.*;
@@ -17,6 +19,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.StructuredTaskScope;
@@ -31,8 +34,7 @@ final class StartupCacheTrainer {
     private static final McpJsonMapper JSON = McpJsonDefaults.getMapper();
     private static final TypeRef<Map<String, Object>> MESSAGE = new TypeRef<>() {
     };
-    private static final List<String> EXCHANGE = List.of("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"startup-cache\",\"version\":\"1\"}}}", "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}", "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\",\"params\":{}}", "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"resources/list\",\"params\":{}}");
-    private static final int LAST_REQUEST = 3;
+    private static final List<String> EXCHANGE = List.of(McpSchema.METHOD_SERVER_DISCOVER, McpSchema.METHOD_TOOLS_LIST, McpSchema.METHOD_RESOURCES_LIST);
 
     private StartupCacheTrainer() {
     }
@@ -79,16 +81,27 @@ final class StartupCacheTrainer {
         }
     }
 
+    private static String request(int id, String method) throws IOException {
+        Map<String, Object> meta = Map.of(MetaKeys.PROTOCOL_VERSION, McpSchema.LATEST_PROTOCOL_VERSION, MetaKeys.CLIENT_CAPABILITIES, Map.of(), MetaKeys.CLIENT_INFO, Map.of("name", "startup-cache", "version", "1"));
+        return JSON.writeValueAsString(Map.of("jsonrpc", "2.0", "id", id, "method", method, "params", Map.of("_meta", meta)));
+    }
+
+    // The server answers requests concurrently, so every answer is awaited before STDIN closes and ends the session.
     private static Integer converse(Pipe requests, Pipe responses) throws IOException {
         try (Writer writer = Channels.newWriter(requests.sink(), StandardCharsets.UTF_8);
              BufferedReader reader = new BufferedReader(new InputStreamReader(Channels.newInputStream(responses.source()), StandardCharsets.UTF_8))) {
-            for (String message : EXCHANGE) {
-                writer.write(message);
+            var unanswered = new HashSet<Integer>();
+            for (int index = 0; index < EXCHANGE.size(); index++) {
+                writer.write(request(index + 1, EXCHANGE.get(index)));
                 writer.write('\n');
+                unanswered.add(index + 1);
             }
             writer.flush();
             for (String line = reader.readLine(); line != null; line = reader.readLine()) {
-                if (JSON.readValue(line, MESSAGE).get("id") instanceof Number id && id.intValue() == LAST_REQUEST) {
+                if (JSON.readValue(line, MESSAGE).get("id") instanceof Number id) {
+                    unanswered.remove(id.intValue());
+                }
+                if (unanswered.isEmpty()) {
                     return 0;
                 }
             }

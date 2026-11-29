@@ -1,6 +1,6 @@
 package dev.mcdevmcp.mcp.tool.api;
 
-import io.modelcontextprotocol.spec.McpSchema;
+import io.modelcontextprotocol.modern.McpSchema;
 
 import java.util.List;
 import java.util.Objects;

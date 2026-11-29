@@ -1,7 +1,7 @@
 package dev.mcdevmcp.storage.migration;
 
 import io.modelcontextprotocol.json.McpJsonDefaults;
-import reactor.util.annotation.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;

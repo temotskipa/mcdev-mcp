@@ -33,11 +33,11 @@ dependencies {
     implementation(libs.tinyRemapper)
     implementation(libs.mappingIo)
     implementation(libs.slf4jNop)
+    implementation(libs.jspecify)
 
     testImplementation(platform(libs.junitBom))
     testImplementation(libs.junitJupiter)
     testRuntimeOnly(libs.junitPlatformLauncher)
-    testImplementation(libs.jspecify)
 }
 
 extraJavaModuleInfo {
@@ -349,7 +349,8 @@ val mcpSdkDependencyCheck = tasks.register<McpSdkDependencyCheck>("mcpSdkDepende
             "tools.jackson.core:jackson-core" to libs.versions.jackson3.get(),
             "tools.jackson.core:jackson-databind" to libs.versions.jackson3.get(),
             "com.fasterxml.jackson.core:jackson-annotations" to libs.versions.jacksonAnnotations.get(),
-            "com.networknt:json-schema-validator" to libs.versions.jsonSchemaValidator.get()
+            "com.networknt:json-schema-validator" to libs.versions.jsonSchemaValidator.get(),
+            "io.projectreactor:reactor-core" to libs.versions.reactor.get()
         )
     )
 }

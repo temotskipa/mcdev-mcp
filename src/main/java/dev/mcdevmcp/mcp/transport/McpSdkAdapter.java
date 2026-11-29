@@ -8,20 +8,22 @@ import dev.mcdevmcp.mcp.tool.ToolDefinition;
 import dev.mcdevmcp.mcp.tool.api.ToolBinding;
 import dev.mcdevmcp.mcp.tool.api.ToolResult;
 import dev.mcdevmcp.support.ScopeOutcomes;
+import io.modelcontextprotocol.json.McpJsonDefaults;
 import io.modelcontextprotocol.json.McpJsonMapper;
-import io.modelcontextprotocol.server.McpAsyncServer;
-import io.modelcontextprotocol.server.McpAsyncServerExchange;
-import io.modelcontextprotocol.server.McpServer;
-import io.modelcontextprotocol.server.McpServerFeatures.AsyncResourceSpecification;
-import io.modelcontextprotocol.server.McpServerFeatures.AsyncToolSpecification;
-import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
-import io.modelcontextprotocol.spec.McpSchema.*;
+import io.modelcontextprotocol.modern.McpSchema.*;
+import io.modelcontextprotocol.modern.server.McpAsyncResponse;
+import io.modelcontextprotocol.modern.server.McpServer;
+import io.modelcontextprotocol.modern.server.feature.McpAsyncResource;
+import io.modelcontextprotocol.modern.server.feature.McpAsyncTool;
+import io.modelcontextprotocol.modern.server.feature.ResourcesFeature;
+import io.modelcontextprotocol.modern.server.feature.ToolsFeature;
+import io.modelcontextprotocol.modern.server.transport.StdioMcpTransport;
 import reactor.core.publisher.Mono;
 
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
-import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -29,33 +31,19 @@ import java.util.Optional;
 import java.util.concurrent.*;
 import java.util.concurrent.StructuredTaskScope.Joiner;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.BiFunction;
 
 /**
- * The only production boundary that exposes Reactor types.
+ * The only production boundary that exposes Reactor types. It serves MCP 2026-07-28 through the SDK's
+ * stateless server: every request carries its protocol version in {@code _meta}, and a client that opens
+ * with the older {@code initialize} handshake is refused with the versions the server supports.
  */
 public value class McpSdkAdapter {
-    private static final Duration TRANSPORT_CLOSE_TIMEOUT = Duration.ofSeconds(10);
-
     private final McpJsonMapper mapper;
     private final ExecutorService blockingExecutor;
 
     McpSdkAdapter(McpJsonMapper mapper, ExecutorService blockingExecutor) {
         this.mapper = Objects.requireNonNull(mapper, "mapper");
         this.blockingExecutor = Objects.requireNonNull(blockingExecutor, "blockingExecutor");
-    }
-
-    static McpJsonMapper nodeParityMapper(McpJsonMapper mapper) {
-        Objects.requireNonNull(mapper, "mapper");
-        return new NodeParityJsonMapper(mapper);
-    }
-
-    static StdioServerTransportProvider stdioTransport(McpJsonMapper mapper, InputStream input, OutputStream output, CountDownLatch inputClosed) {
-        Objects.requireNonNull(mapper, "mapper");
-        Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(output, "output");
-        Objects.requireNonNull(inputClosed, "inputClosed");
-        return new StdioServerTransportProvider(mapper, new EofTrackingInputStream(input, inputClosed), new NonClosingOutputStream(output));
     }
 
     public static StdioServer startStdio(McpJsonMapper mapper, InputStream input, OutputStream output, ServerDefinition definition, ExecutorService blockingExecutor, AutoCloseable ownedRuntime) {
@@ -66,67 +54,35 @@ public value class McpSdkAdapter {
         Objects.requireNonNull(blockingExecutor, "blockingExecutor");
         Objects.requireNonNull(ownedRuntime, "ownedRuntime");
 
-        var inputClosed = new CountDownLatch(1);
-        McpJsonMapper transportMapper = nodeParityMapper(mapper);
-        var transport = stdioTransport(transportMapper, input, output, inputClosed);
-        try {
-            var adapter = new McpSdkAdapter(mapper, blockingExecutor);
-            McpAsyncServer server = McpServer.async(transport).jsonMapper(transportMapper).serverInfo(definition.name(), definition.version()).instructions(definition.instructions()).capabilities(ServerCapabilities.builder().resources(null, null).tools(null).build()).validateToolInputs(true).tools(adapter.tools(definition.tools())).resources(adapter.resources(definition.resources())).build();
-            return new StdioServer(server, blockingExecutor, inputClosed, ownedRuntime);
-        } catch (RuntimeException | Error exception) {
-            try {
-                closeWithinTimeout(() -> transport.closeGracefully().block());
-            } catch (Throwable closeFailure) {
-                exception.addSuppressed(closeFailure);
-            }
-            throw exception;
+        McpServer server = new McpSdkAdapter(mapper, blockingExecutor).server(definition);
+        return StdioServer.start(server, new StdioMcpTransport(server, mapper, input, output), blockingExecutor, ownedRuntime);
+    }
+
+    McpServer server(ServerDefinition definition) {
+        return McpServer.builder().serverInfo(Implementation.builder(definition.name(), definition.version()).build()).instructions(definition.instructions()).jsonMapper(mapper).feature(ToolsFeature.ofAsync(tools(definition.tools()), mapper, McpJsonDefaults.getSchemaValidator(), 0L, CacheScope.PRIVATE)).feature(ResourcesFeature.ofAsync(resources(definition.resources()), mapper, 0L, CacheScope.PRIVATE)).build();
+    }
+
+    CatalogTools tools(ToolCatalog catalog) {
+        var tools = new LinkedHashMap<String, McpAsyncTool>();
+        for (ToolDefinition definition : catalog.enabledDefinitions()) {
+            ToolBinding<?> binding = Objects.requireNonNull(catalog.binding(definition.name()), "Tool binding: " + definition.name());
+            tools.put(definition.name(), McpAsyncTool.of(toSdkTool(definition, binding), (_, request) -> invoke(definition, binding, request).map(McpAsyncResponse::<CallToolOutcome>result)));
         }
+        return new CatalogTools(tools);
     }
 
-    private static void closeWithinTimeout(Runnable closeAction) {
-        try (var scope = StructuredTaskScope.open(Joiner.awaitAllSuccessfulOrThrow(), config -> config.withName("mcp-transport-close").withTimeout(TRANSPORT_CLOSE_TIMEOUT))) {
-            scope.fork(() -> {
-                closeAction.run();
-                return null;
-            });
-            scope.join();
-        } catch (ExecutionException exception) {
-            if (ScopeOutcomes.timedOut(exception)) {
-                throw new IllegalStateException("STDIO MCP transport did not close within " + TRANSPORT_CLOSE_TIMEOUT, exception);
-            }
-            Throwable cause = ScopeOutcomes.cause(exception);
-            switch (cause) {
-                case Error error -> throw error;
-                case RuntimeException runtimeException -> throw runtimeException;
-                default -> throw new IllegalStateException("Unable to close STDIO MCP transport", cause);
-            }
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while closing STDIO MCP transport", exception);
-        }
+    CatalogResources resources(ResourceCatalog catalog) {
+        List<Resource> listed = catalog.definitions().stream().map(definition -> Resource.builder(definition.uri().toString(), definition.name()).title(definition.title()).description(definition.description()).mimeType(definition.mimeType()).build()).toList();
+        McpAsyncResource readable = McpAsyncResource.of((_, request) -> readResource(catalog, URI.create(request.uri())).map(McpAsyncResponse::<ReadResourceOutcome>result));
+        return new CatalogResources(listed, readable);
     }
 
-    List<AsyncToolSpecification> tools(ToolCatalog catalog) {
-        return catalog.enabledDefinitions().stream().map(definition -> {
-            var binding = Objects.requireNonNull(catalog.binding(definition.name()), "Tool binding: " + definition.name());
-            return AsyncToolSpecification.builder().tool(toSdkTool(definition, binding)).callHandler(callHandler(definition, binding)).build();
-        }).toList();
-    }
-
-    List<AsyncResourceSpecification> resources(ResourceCatalog catalog) {
-        return catalog.definitions().stream().map(definition -> new AsyncResourceSpecification(Resource.builder(definition.uri().toString(), definition.name()).title(definition.title()).description(definition.description()).mimeType(definition.mimeType()).build(), (_, request) -> readResource(catalog, URI.create(request.uri())))).toList();
-    }
-
-    BiFunction<McpAsyncServerExchange, CallToolRequest, Mono<CallToolResult>> callHandler(ToolDefinition definition) {
+    Mono<CallToolResult> call(ToolDefinition definition, CallToolRequest request) {
         ToolBinding<?> binding = Objects.requireNonNull(definition.binding(), "Tool definition has no direct handler: " + definition.name());
-        return callHandler(definition, binding);
+        return invoke(definition, binding, request);
     }
 
-    private BiFunction<McpAsyncServerExchange, CallToolRequest, Mono<CallToolResult>> callHandler(ToolDefinition definition, ToolBinding<?> binding) {
-        return (_, request) -> invoke(definition, binding, request);
-    }
-
-    private Mono<ReadResourceResult> readResource(ResourceCatalog catalog, URI uri) {
+    Mono<ReadResourceResult> readResource(ResourceCatalog catalog, URI uri) {
         return Mono.defer(() -> {
             var result = new CompletableFuture<ReadResourceResult>();
             Future<?> task;
@@ -214,7 +170,7 @@ public value class McpSdkAdapter {
 
     private CallToolResult sdkResult(ToolResult<?> result, Object structuredContent) {
         Boolean isError = result.isError() ? Boolean.TRUE : null;
-        return new CallToolResult(result.content(), isError, structuredContent, null);
+        return new CallToolResult(result.content(), structuredContent, isError, null, null);
     }
 
     private CallToolResult error(String name, Throwable exception) {

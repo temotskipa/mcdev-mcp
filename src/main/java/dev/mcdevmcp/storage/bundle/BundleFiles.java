@@ -1,6 +1,6 @@
 package dev.mcdevmcp.storage.bundle;
 
-import reactor.util.annotation.NonNull;
+import org.jspecify.annotations.NonNull;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;

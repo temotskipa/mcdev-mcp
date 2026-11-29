@@ -1,7 +1,7 @@
 package dev.mcdevmcp.storage.callgraph;
 
 import dev.mcdevmcp.storage.bundle.BundleLock;
-import reactor.util.annotation.NonNull;
+import org.jspecify.annotations.NonNull;
 
 import java.io.IOException;
 import java.nio.file.*;
