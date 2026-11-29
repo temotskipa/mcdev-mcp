@@ -198,9 +198,6 @@ final class McFindRefsTool {
         return reference.displayName() + (line == null || line == 0 ? "" : " (line " + line + ")");
     }
 
-    private value record FieldReferences(List<MethodReference> references, int inheritingOwners) {
-    }
-
     private static String boundedCause(Exception exception) {
         String message = exception.getMessage();
         String value = message == null ? exception.toString() : message;
