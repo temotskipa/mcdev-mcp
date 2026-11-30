@@ -7,6 +7,8 @@ import dev.mcdevmcp.mcp.tool.ToolDeclarations;
 import dev.mcdevmcp.mcp.tool.ToolDefinition;
 import dev.mcdevmcp.mcp.tool.api.BlockingToolHandler;
 import dev.mcdevmcp.mcp.tool.api.ToolBinding;
+import dev.mcdevmcp.mcp.transport.AccessToken;
+import dev.mcdevmcp.mcp.transport.LocalHttpServer;
 import dev.mcdevmcp.mcp.transport.McpSdkAdapter;
 import dev.mcdevmcp.mcp.transport.StdioServer;
 import dev.mcdevmcp.storage.PlatformPaths;
@@ -20,6 +22,7 @@ import dev.mcdevmcp.tools.statictool.StaticToolModule;
 import io.modelcontextprotocol.json.McpJsonDefaults;
 import io.modelcontextprotocol.json.McpJsonMapper;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.http.HttpClient;
@@ -53,10 +56,6 @@ public final class McpServerFactory implements AutoCloseable {
 
     McpServerFactory(AppEnvironment environment, Map<String, ToolBinding<?>> bindings, McpJsonMapper mapper) {
         this(environment, bindings, null, ResourceCatalog.withMapper(mapper), mapper, NO_RUNTIME);
-    }
-
-    McpServerFactory(AppEnvironment environment, Map<String, ToolBinding<?>> bindings, ResourceCatalog resourceCatalog, McpJsonMapper mapper) {
-        this(environment, bindings, null, resourceCatalog, mapper, NO_RUNTIME);
     }
 
     McpServerFactory(AppEnvironment environment, Map<String, ToolBinding<?>> bindings, ResourceCatalog resourceCatalog, McpJsonMapper mapper, AutoCloseable ownedRuntime) {
@@ -175,18 +174,29 @@ public final class McpServerFactory implements AutoCloseable {
     }
 
     public synchronized StdioServer startStdio(InputStream input, OutputStream output) {
-        requireOpen();
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(output, "output");
+        return start((definition, blockingExecutor) -> McpSdkAdapter.startStdio(mapper, input, output, definition, blockingExecutor, ownedRuntime));
+    }
+
+    /**
+     * Serves every client over HTTP on the loopback interface; port 0 picks a free port.
+     */
+    public synchronized LocalHttpServer startHttp(int port, AccessToken token) throws IOException {
+        Objects.requireNonNull(token, "token");
+        return start((definition, blockingExecutor) -> McpSdkAdapter.startHttp(mapper, port, token, definition, blockingExecutor, ownedRuntime));
+    }
+
+    private <S extends AutoCloseable, X extends Exception> S start(Starter<S, X> starter) throws X {
+        requireOpen();
         if (!started.compareAndSet(false, true)) {
-            throw new IllegalStateException("MCP server factory can only start one STDIO server");
+            throw new IllegalStateException("MCP server factory can only start one server");
         }
 
         var blockingExecutor = Executors.newVirtualThreadPerTaskExecutor();
         try {
-            ServerDefinition definition = loadServerDefinition(blockingExecutor);
-            return McpSdkAdapter.startStdio(mapper, input, output, definition, blockingExecutor, ownedRuntime);
-        } catch (RuntimeException | Error exception) {
+            return starter.start(loadServerDefinition(blockingExecutor), blockingExecutor);
+        } catch (Exception | Error exception) {
             closed.set(true);
             closeExecutorAfterFailure(blockingExecutor, exception);
             closeAfterFailure(ownedRuntime, exception);
@@ -206,6 +216,11 @@ public final class McpServerFactory implements AutoCloseable {
         if (closed.get() || ownedRuntime.isClosed()) {
             throw new IllegalStateException("MCP server factory is closed");
         }
+    }
+
+    @FunctionalInterface
+    private interface Starter<S extends AutoCloseable, X extends Exception> {
+        S start(ServerDefinition definition, ExecutorService blockingExecutor) throws X;
     }
 
     interface RuntimeResourceFactory {

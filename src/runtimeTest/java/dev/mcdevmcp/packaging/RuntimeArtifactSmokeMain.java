@@ -17,7 +17,6 @@ import io.modelcontextprotocol.modern.McpSchema;
 import io.modelcontextprotocol.modern.McpSchema.MetaKeys;
 import org.jspecify.annotations.NonNull;
 
-import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -36,6 +35,7 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.StructuredTaskScope;
+import java.util.concurrent.StructuredTaskScope.Joiner;
 import java.util.concurrent.TimeUnit;
 import java.util.jar.*;
 
@@ -78,10 +78,10 @@ public final class RuntimeArtifactSmokeMain {
         System.out.printf(Locale.ROOT, "RUNTIME_JAVA feature=%d vendor=%s vm=%s%n", feature, vendor, vm);
     }
 
-    private static String verifyArchive(Path jar) throws Exception {
+    private static String verifyArchive(Path jar) throws IOException {
         require(Files.isRegularFile(jar), "Shaded JAR does not exist: " + jar);
-        try (JarFile archive = new JarFile(jar.toFile(), true)) {
-            Manifest manifest = archive.getManifest();
+        try (var archive = new JarFile(jar.toFile(), true)) {
+            var manifest = archive.getManifest();
             require(manifest != null, "Shaded JAR has no manifest");
             Attributes attributes = manifest.getMainAttributes();
             require("dev.mcdevmcp.app.Main".equals(attributes.getValue(Attributes.Name.MAIN_CLASS)), "Unexpected shaded JAR Main-Class");
@@ -121,7 +121,7 @@ public final class RuntimeArtifactSmokeMain {
 
     private static Map<String, Set<String>> readServiceDeclarations(Path jar) throws IOException {
         Map<String, Set<String>> declarations = new LinkedHashMap<>();
-        try (JarFile archive = new JarFile(jar.toFile(), true)) {
+        try (var archive = new JarFile(jar.toFile(), true)) {
             var entries = archive.entries();
             while (entries.hasMoreElements()) {
                 JarEntry entry = entries.nextElement();
@@ -161,7 +161,7 @@ public final class RuntimeArtifactSmokeMain {
     private static void verifyRemappingAndDecompilation() throws Exception {
         Path root = Files.createTempDirectory("mcdev-mcp-runtime-analysis");
         try {
-            JavaCompiler compiler = Objects.requireNonNull(ToolProvider.getSystemJavaCompiler(), "Runtime has no system Java compiler");
+            var compiler = Objects.requireNonNull(ToolProvider.getSystemJavaCompiler(), "Runtime has no system Java " + "compiler");
             Path source = root.resolve("a/a.java");
             Path classes = root.resolve("classes");
             Files.createDirectories(source.getParent());
@@ -175,7 +175,7 @@ public final class RuntimeArtifactSmokeMain {
             require(compiler.run(null, null, null, "--release", "21", "-d", classes.toString(), source.toString()) == 0, "Unable to compile remapping fixture");
 
             Path input = root.resolve("input.jar");
-            Manifest manifest = new Manifest();
+            var manifest = new Manifest();
             manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
             manifest.getMainAttributes().put(Attributes.Name.MAIN_CLASS, "a.a");
             try (JarOutputStream output = new JarOutputStream(Files.newOutputStream(input), manifest)) {
@@ -192,7 +192,7 @@ public final class RuntimeArtifactSmokeMain {
             Path mappings = new MappingConverter().convert(proguard, root.resolve("client.tiny"));
             Path remapped = new MinecraftRemapper(2).remap(input, mappings, root.resolve("remapped.jar"));
 
-            try (JarFile archive = new JarFile(remapped.toFile(), true);
+            try (var archive = new JarFile(remapped.toFile(), true);
                  URLClassLoader loader = new URLClassLoader(new URL[]{remapped.toUri().toURL()}, ClassLoader.getPlatformClassLoader())) {
                 require(archive.getEntry("fixture/Named.class") != null, "Tiny Remapper did not rename the fixture class");
                 require("fixture.Named".equals(archive.getManifest().getMainAttributes().getValue(Attributes.Name.MAIN_CLASS)), "Tiny Remapper did not rewrite Main-Class");
@@ -225,7 +225,7 @@ public final class RuntimeArtifactSmokeMain {
 
     private static void verifyJarCli(Path jar, String version) throws Exception {
         Process process = new ProcessBuilder(javaExecutable(), "--enable-preview", "-jar", jar.toString(), "--version").start();
-        try (var scope = StructuredTaskScope.open(StructuredTaskScope.Joiner.awaitAllSuccessfulOrThrow(), config -> config.withName("runtime-artifact-cli").withTimeout(PROCESS_TIMEOUT))) {
+        try (var scope = StructuredTaskScope.open(Joiner.awaitAllSuccessfulOrThrow(), config -> config.withName("runtime-artifact-cli").withTimeout(PROCESS_TIMEOUT))) {
             var output = scope.fork(() -> new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
             var errors = scope.fork(() -> new String(process.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
             var exit = scope.fork(() -> process.waitFor());
@@ -244,31 +244,31 @@ public final class RuntimeArtifactSmokeMain {
     }
 
     private static void verifyStdio(Path jar, String version) throws Exception {
-        Path runtimeHome = Files.createTempDirectory("mcdev-mcp-runtime-stdio");
-        ProcessBuilder builder = new ProcessBuilder(javaExecutable(), "--enable-preview", "-Duser.home=" + runtimeHome, "-jar", jar.toString(), "serve");
+        var runtimeHome = Files.createTempDirectory("mcdev-mcp-runtime-stdio");
+        var builder = new ProcessBuilder(javaExecutable(), "--enable-preview", "-Duser.home=" + runtimeHome, "-jar", jar.toString(), "serve");
         builder.environment().put("LOCALAPPDATA", runtimeHome.toString());
         builder.environment().put("XDG_CACHE_HOME", runtimeHome.toString());
         builder.environment().put("MCDEV_SESSION_LOG_DIR", runtimeHome.resolve("logs").toString());
         builder.environment().put("MCDEV_RUN_COMMAND", "true");
         Process process = builder.start();
-        try (var scope = StructuredTaskScope.open(StructuredTaskScope.Joiner.awaitAllSuccessfulOrThrow(), config -> config.withName("runtime-artifact-stdio"));
+        try (var scope = StructuredTaskScope.open(Joiner.awaitAllSuccessfulOrThrow(), config -> config.withName("runtime-artifact-stdio"));
              var output = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8));
              var input = new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8)) {
             var errors = scope.fork(() -> new String(process.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
             try {
                 write(input, request(1, McpSchema.METHOD_SERVER_DISCOVER, Map.of()));
-                Map<String, Object> discover = readResponse(output, "server/discover");
+                var discover = readResponse(output, "server/discover");
                 verifyResponseEnvelope(discover, 1);
-                Map<String, Object> discoverResult = requiredMap(discover, "result");
+                var discoverResult = requiredMap(discover, "result");
                 require(List.of(McpSchema.LATEST_PROTOCOL_VERSION).equals(discoverResult.get("supportedVersions")), "Exact JAR supports an unexpected set of MCP protocol versions");
-                Map<String, Object> serverInfo = requiredMap(requiredMap(discoverResult, "_meta"), MetaKeys.SERVER_INFO);
+                var serverInfo = requiredMap(requiredMap(discoverResult, "_meta"), MetaKeys.SERVER_INFO);
                 require("mcdev-mcp".equals(serverInfo.get("name")), "Exact JAR server/discover returned the wrong server name");
                 require(version.equals(serverInfo.get("version")), "Exact JAR server/discover version differs from its manifest");
 
                 write(input, request(2, McpSchema.METHOD_TOOLS_LIST, Map.of()));
-                Map<String, Object> toolsResponse = readResponse(output, "tools/list");
+                var toolsResponse = readResponse(output, "tools/list");
                 verifyResponseEnvelope(toolsResponse, 2);
-                List<Map<String, Object>> actualTools = requiredTools(requiredMap(toolsResponse, "result"));
+                var actualTools = requiredTools(requiredMap(toolsResponse, "result"));
                 try (var composition = McpServerFactory.declarativeComposition(new AppEnvironment(Map.of()), McpJsonDefaults.getMapper())) {
                     verifyToolCatalog(actualTools, composition.definitions());
                 }
@@ -316,7 +316,7 @@ public final class RuntimeArtifactSmokeMain {
     }
 
     private static Map<String, Object> readResponse(BufferedReader output, String operation) throws Exception {
-        try (var scope = StructuredTaskScope.open(StructuredTaskScope.Joiner.<String>anySuccessfulOrThrow(), config -> config.withName("runtime-artifact-read").withTimeout(PROCESS_TIMEOUT))) {
+        try (var scope = StructuredTaskScope.open(Joiner.<String>anySuccessfulOrThrow(), config -> config.withName("runtime-artifact-read").withTimeout(PROCESS_TIMEOUT))) {
             scope.fork(output::readLine);
             String response = scope.join();
             require(response != null, "Exact JAR STDIO server closed before answering " + operation);

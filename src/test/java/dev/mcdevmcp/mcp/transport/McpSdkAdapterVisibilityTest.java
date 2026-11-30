@@ -27,9 +27,11 @@ class McpSdkAdapterVisibilityTest {
         assertTrue(Arrays.stream(McpSdkAdapter.class.getDeclaredConstructors()).noneMatch(constructor -> Modifier.isPublic(constructor.getModifiers())));
 
         var publicMethods = Arrays.stream(McpSdkAdapter.class.getDeclaredMethods()).filter(method -> Modifier.isPublic(method.getModifiers())).toList();
-        assertEquals(1, publicMethods.size());
+        assertEquals(2, publicMethods.size());
         assertPublicStaticMethod("startStdio", StdioServer.class, McpJsonMapper.class, InputStream.class, OutputStream.class, ServerDefinition.class, ExecutorService.class, AutoCloseable.class);
+        assertPublicStaticMethod("startHttp", LocalHttpServer.class, McpJsonMapper.class, int.class, AccessToken.class, ServerDefinition.class, ExecutorService.class, AutoCloseable.class);
 
         assertTrue(Arrays.stream(StdioServer.class.getDeclaredConstructors()).noneMatch(constructor -> Modifier.isPublic(constructor.getModifiers())));
+        assertTrue(Arrays.stream(LocalHttpServer.class.getDeclaredConstructors()).noneMatch(constructor -> Modifier.isPublic(constructor.getModifiers())));
     }
 }

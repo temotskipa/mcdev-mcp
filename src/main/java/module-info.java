@@ -3,6 +3,10 @@ open module dev.mcdevmcp {
     requires dev.mcdevmcp.storage.model;
     requires io.modelcontextprotocol.sdk.mcp.core;
     requires io.modelcontextprotocol.sdk.mcp.json.jackson3;
+    requires jakarta.servlet;
+    requires org.eclipse.jetty.ee11.servlet;
+    requires org.eclipse.jetty.server;
+    requires org.eclipse.jetty.util;
     requires info.picocli;
     requires org.jetbrains.java.decompiler;
     requires net.fabricmc.tinyremapper;

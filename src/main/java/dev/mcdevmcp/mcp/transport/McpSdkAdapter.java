@@ -20,6 +20,7 @@ import io.modelcontextprotocol.modern.server.feature.ToolsFeature;
 import io.modelcontextprotocol.modern.server.transport.StdioMcpTransport;
 import reactor.core.publisher.Mono;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
@@ -56,6 +57,24 @@ public value class McpSdkAdapter {
 
         McpServer server = new McpSdkAdapter(mapper, blockingExecutor).server(definition);
         return StdioServer.start(server, new StdioMcpTransport(server, mapper, input, output), blockingExecutor, ownedRuntime);
+    }
+
+    /**
+     * Serves the same server over HTTP on the loopback interface. The caller keeps the executor and the runtime
+     * if the port cannot be bound; once this returns, closing the server closes them.
+     */
+    public static LocalHttpServer startHttp(McpJsonMapper mapper, int port, AccessToken token, ServerDefinition definition, ExecutorService blockingExecutor, AutoCloseable ownedRuntime) throws IOException {
+        Objects.requireNonNull(mapper, "mapper");
+        Objects.requireNonNull(token, "token");
+        Objects.requireNonNull(definition, "definition");
+        Objects.requireNonNull(blockingExecutor, "blockingExecutor");
+        Objects.requireNonNull(ownedRuntime, "ownedRuntime");
+        if (port < 0 || port > 65535) {
+            throw new IllegalArgumentException("Port must be between 0 and 65535: " + port);
+        }
+
+        McpServer server = new McpSdkAdapter(mapper, blockingExecutor).server(definition);
+        return LocalHttpServer.start(server, mapper, port, token, blockingExecutor, ownedRuntime);
     }
 
     McpServer server(ServerDefinition definition) {

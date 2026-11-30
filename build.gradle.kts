@@ -28,6 +28,7 @@ dependencies {
     implementation(project(":mcp-tool-api"))
     implementation(project(":storage-model"))
     implementation(libs.mcpSdk)
+    implementation(libs.jettyServlet)
     implementation(libs.picocli)
     implementation(libs.vineflower)
     implementation(libs.tinyRemapper)
@@ -190,7 +191,7 @@ tasks.register<Sync>("releaseArtifactBundle") {
 // The JDK modules the shaded JAR uses, as reported by jdeps, plus jdk.management for ending the
 // startup-cache recording and java.naming, which the application module requires.
 val runtimeModules = listOf(
-    "java.base", "java.desktop", "java.management", "java.naming", "java.net.http", "java.sql", "jdk.compiler", "jdk.management"
+    "java.base", "java.desktop", "java.management", "java.naming", "java.net.http", "java.security.jgss", "java.sql", "jdk.compiler", "jdk.management"
 )
 val packagingJdkHome = javaToolchains.launcherFor {
     languageVersion.set(JavaLanguageVersion.of(providers.gradleProperty("javaFeature").get().toInt()))

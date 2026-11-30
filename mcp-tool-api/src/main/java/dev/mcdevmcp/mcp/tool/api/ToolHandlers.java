@@ -2,6 +2,7 @@ package dev.mcdevmcp.mcp.tool.api;
 
 import java.util.Objects;
 import java.util.concurrent.*;
+import java.util.concurrent.StructuredTaskScope.Joiner;
 
 public final class ToolHandlers {
     private ToolHandlers() {
@@ -28,7 +29,7 @@ public final class ToolHandlers {
         Future<?> task;
         try {
             task = executor.submit(() -> {
-                try (var scope = StructuredTaskScope.open(StructuredTaskScope.Joiner.<T>anySuccessfulOrThrow(), config -> config.withName("mcp-tool-blocking"))) {
+                try (var scope = StructuredTaskScope.open(Joiner.<T>anySuccessfulOrThrow(), config -> config.withName("mcp-tool-blocking"))) {
                     scope.fork(work);
                     result.complete(scope.join());
                 } catch (ExecutionException exception) {

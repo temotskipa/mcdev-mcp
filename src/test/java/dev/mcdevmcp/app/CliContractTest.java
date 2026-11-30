@@ -166,6 +166,27 @@ final class CliContractTest {
     }
 
     @Test
+    void servePortNeedsHttpAndAPortNumber() {
+        CliResult stdioWithPort = execute(new RecordingOperations(temporaryDirectory), "serve", "--port", "47320");
+        CliResult outOfRange = execute(new RecordingOperations(temporaryDirectory), "serve", "--http", "--port", "70000");
+
+        assertEquals(1, stdioWithPort.exitCode());
+        assertEquals("", stdioWithPort.stdout());
+        assertEquals(lines("--port needs --http"), stdioWithPort.stderr());
+        assertEquals(1, outOfRange.exitCode());
+        assertEquals(lines("--port must be between 0 and 65535: 70000"), outOfRange.stderr());
+    }
+
+    @Test
+    void serveHelpDescribesBothTransports() {
+        CliResult result = execute(new RecordingOperations(temporaryDirectory), "serve", "--help");
+
+        assertEquals(0, result.exitCode());
+        assertTrue(result.stdout().contains("--http         Serve over HTTP on 127.0.0.1"), result::stdout);
+        assertTrue(result.stdout().contains("--port <port>  HTTP port, 0 for any free port (default: " + ServeCommand.DEFAULT_PORT + ")"), result::stdout);
+    }
+
+    @Test
     void rebuildWithoutASourceDirectoryMatchesThePinnedNodeWording() {
         PlatformPaths paths = new PlatformPaths(temporaryDirectory.resolve("missing-rebuild"));
         Path source = paths.sourceRoot(new MinecraftVersion("1.21.11"));

@@ -9,6 +9,7 @@ import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpClient.Redirect;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.ByteBuffer;
@@ -43,7 +44,7 @@ public value class DownloadService {
     }
 
     public static DownloadService production() {
-        return new DownloadService(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).followRedirects(HttpClient.Redirect.NEVER).build(), Duration.ofSeconds(60));
+        return new DownloadService(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).followRedirects(Redirect.NEVER).build(), Duration.ofSeconds(60));
     }
 
     private static void checkCancelled(Cancellation cancellation) throws IOException {
@@ -229,9 +230,9 @@ public value class DownloadService {
             }
             progress.report("download", 0, "Downloading " + normalizedTarget.getFileName());
             try (InputStream input = response.body();
-                 FileChannel output = FileChannel.open(temporary, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
-                MessageDigest digest = sha1();
-                byte[] buffer = new byte[BUFFER_BYTES];
+                 var output = FileChannel.open(temporary, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+                var digest = sha1();
+                var buffer = new byte[BUFFER_BYTES];
                 long written = 0;
                 long lastReport = System.nanoTime();
                 while (true) {
@@ -243,7 +244,7 @@ public value class DownloadService {
                     if (read > artifact.byteLength() - written) {
                         throw new IOException("download size exceeds expected length for " + normalizedTarget + ": expected " + artifact.byteLength() + ", received at least " + (written + read));
                     }
-                    ByteBuffer bytes = ByteBuffer.wrap(buffer, 0, read);
+                    var bytes = ByteBuffer.wrap(buffer, 0, read);
                     while (bytes.hasRemaining()) {
                         if (output.write(bytes) == 0) {
                             Thread.onSpinWait();

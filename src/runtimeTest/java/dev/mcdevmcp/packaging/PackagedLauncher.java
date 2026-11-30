@@ -9,7 +9,6 @@ import org.jspecify.annotations.NonNull;
 
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -17,8 +16,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.StructuredTaskScope;
+import java.util.concurrent.StructuredTaskScope.Joiner;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Stream;
 
 /**
  * Drives the launcher of an unpacked installation the way an MCP client does: no JDK on the
@@ -91,19 +90,19 @@ final class PackagedLauncher {
     }
 
     private static Path applicationDirectory(Path installation) throws IOException {
-        try (Stream<Path> files = Files.walk(installation)) {
+        try (var files = Files.walk(installation)) {
             return files.filter(file -> file.getFileName().toString().equals(APPLICATION + ".cfg")).findFirst().orElseThrow(() -> new IllegalStateException("No launcher configuration found in " + installation)).getParent();
         }
     }
 
     private static Exchange session(Path work, List<String> command, Map<String, String> environment, String label) throws Exception {
-        Path errors = work.resolve(label + "-stderr.txt");
-        ProcessBuilder builder = command(work, command).redirectError(errors.toFile());
+        var errors = work.resolve(label + "-stderr.txt");
+        var builder = command(work, command).redirectError(errors.toFile());
         builder.environment().putAll(environment);
-        long started = System.nanoTime();
+        var started = System.nanoTime();
         Exchange exchanged;
-        try (Process process = builder.start()) {
-            try (var scope = StructuredTaskScope.open(StructuredTaskScope.Joiner.<Exchange>awaitAllSuccessfulOrThrow(), config -> config.withTimeout(SESSION_TIMEOUT))) {
+        try (var process = builder.start()) {
+            try (var scope = StructuredTaskScope.open(Joiner.<Exchange>awaitAllSuccessfulOrThrow(), config -> config.withTimeout(SESSION_TIMEOUT))) {
                 var exchange = scope.fork(() -> converse(process, started));
                 scope.join();
                 exchanged = exchange.get();
@@ -126,8 +125,8 @@ final class PackagedLauncher {
 
     // The server answers concurrently, so responses are matched to their requests by id.
     private static Exchange converse(Process process, long started) throws IOException {
-        try (Writer writer = process.outputWriter(StandardCharsets.UTF_8);
-             BufferedReader reader = process.inputReader(StandardCharsets.UTF_8)) {
+        try (var writer = process.outputWriter(StandardCharsets.UTF_8);
+             var reader = process.inputReader(StandardCharsets.UTF_8)) {
             writer.write(request(1, McpSchema.METHOD_SERVER_DISCOVER));
             writer.write('\n');
             writer.write(request(2, McpSchema.METHOD_TOOLS_LIST));
@@ -137,7 +136,7 @@ final class PackagedLauncher {
             Map<String, Object> listed = null;
             long answered = 0;
             while (discovered == null || listed == null) {
-                Map<String, Object> message = JSON.readValue(requireLine(reader), MESSAGE);
+                var message = JSON.readValue(requireLine(reader), MESSAGE);
                 int id = message.get("id") instanceof Number number ? number.intValue() : 0;
                 if (id == 1) {
                     answered = Duration.ofNanos(System.nanoTime() - started).toMillis();
@@ -175,7 +174,7 @@ final class PackagedLauncher {
     }
 
     private static void copyTree(Path source, Path target) throws IOException {
-        try (Stream<Path> files = Files.walk(source)) {
+        try (var files = Files.walk(source)) {
             for (Path file : files.toList()) {
                 Path copy = target.resolve(source.relativize(file).toString());
                 if (Files.isDirectory(file)) {

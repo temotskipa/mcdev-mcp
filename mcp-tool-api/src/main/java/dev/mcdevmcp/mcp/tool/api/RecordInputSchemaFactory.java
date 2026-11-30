@@ -1,6 +1,9 @@
 package dev.mcdevmcp.mcp.tool.api;
 
 import com.fasterxml.jackson.annotation.*;
+import com.fasterxml.jackson.annotation.JsonCreator.Mode;
+import com.fasterxml.jackson.annotation.JsonTypeInfo.As;
+import com.fasterxml.jackson.annotation.JsonTypeInfo.Id;
 
 import java.lang.reflect.*;
 import java.math.BigDecimal;
@@ -31,7 +34,7 @@ public value class RecordInputSchemaFactory implements InputSchemaFactory {
 
     private static JsonSubTypes validatedUnionSubTypes(Class<?> unionType, JsonTypeInfo typeInfo) {
         JsonSubTypes subTypes = unionType.getAnnotation(JsonSubTypes.class);
-        if (typeInfo == null || subTypes == null || typeInfo.use() != JsonTypeInfo.Id.NAME || typeInfo.include() != JsonTypeInfo.As.PROPERTY || typeInfo.property().isBlank() || typeInfo.visible() || typeInfo.defaultImpl() != JsonTypeInfo.class || typeInfo.requireTypeIdForSubtypes() != OptBoolean.DEFAULT) {
+        if (typeInfo == null || subTypes == null || typeInfo.use() != Id.NAME || typeInfo.include() != As.PROPERTY || typeInfo.property().isBlank() || typeInfo.visible() || typeInfo.defaultImpl() != JsonTypeInfo.class || typeInfo.requireTypeIdForSubtypes() != OptBoolean.DEFAULT) {
             throw new IllegalArgumentException("Sealed input unions require Jackson NAME/PROPERTY type metadata: " + unionType.getTypeName());
         }
         return subTypes;
@@ -65,13 +68,13 @@ public value class RecordInputSchemaFactory implements InputSchemaFactory {
         List<Type> creatorTypes = new ArrayList<>();
         for (Constructor<?> constructor : type.getDeclaredConstructors()) {
             JsonCreator annotation = constructor.getAnnotation(JsonCreator.class);
-            if (annotation != null && annotation.mode() == JsonCreator.Mode.DELEGATING) {
+            if (annotation != null && annotation.mode() == Mode.DELEGATING) {
                 creatorTypes.add(creatorParameterType(type, annotation, constructor.getParameterCount(), constructor.getGenericParameterTypes()));
             }
         }
         for (Method method : type.getDeclaredMethods()) {
             JsonCreator annotation = method.getAnnotation(JsonCreator.class);
-            if (annotation != null && annotation.mode() == JsonCreator.Mode.DELEGATING) {
+            if (annotation != null && annotation.mode() == Mode.DELEGATING) {
                 if (!Modifier.isStatic(method.getModifiers()) || !type.isAssignableFrom(method.getReturnType())) {
                     throw new IllegalArgumentException("JsonCreator factory must be static and return " + type.getTypeName());
                 }
@@ -85,7 +88,7 @@ public value class RecordInputSchemaFactory implements InputSchemaFactory {
     }
 
     private static Type creatorParameterType(Class<?> type, JsonCreator annotation, int parameterCount, Type[] parameterTypes) {
-        if (annotation.mode() != JsonCreator.Mode.DELEGATING || parameterCount != 1) {
+        if (annotation.mode() != Mode.DELEGATING || parameterCount != 1) {
             throw new IllegalArgumentException("JsonCreator must be a one-parameter delegating creator: " + type.getTypeName());
         }
         return parameterTypes[0];

@@ -3,11 +3,11 @@
 ## Runtime Shape
 
 mcdev-mcp ships as one Java 28 shaded executable JAR. The same artifact runs
-the human-facing CLI and the STDIO MCP server:
+the human-facing CLI and the MCP server, over STDIO or over HTTP:
 
 ```text
-MCP client
-  -> java -jar mcdev-mcp-<version>.jar serve
+MCP client (STDIO: one client per process; HTTP: any number of clients)
+  -> java -jar mcdev-mcp-<version>.jar serve [--http]
      -> official MCP Java SDK (stateless 2026-07-28 server)
      -> typed tool and resource catalogs
      -> static-analysis services
@@ -22,8 +22,9 @@ real JSON/WebSocket boundary.
 ## MCP Protocol
 
 `McpSdkAdapter` builds the SDK's stateless server from
-`io.modelcontextprotocol.modern` and serves it over the SDK's STDIO transport.
-It speaks MCP 2026-07-28 only:
+`io.modelcontextprotocol.modern` and serves it over the SDK's STDIO transport
+or, with `serve --http`, over the SDK's servlet transport hosted in embedded
+Jetty. It speaks MCP 2026-07-28 only:
 
 - There is no session and no `initialize` handshake. Every request names its
   protocol version and client capabilities in `params._meta`; `server/discover`
@@ -40,6 +41,18 @@ It speaks MCP 2026-07-28 only:
   `structuredContent` is missing or breaks the declared output schema is a
   server bug and is answered as an internal error.
 
+Because no request depends on an earlier one, the HTTP server answers every
+client from one process and one set of caches and DebugBridge connections.
+`LocalHttpServer` keeps it to the user's own clients: it listens on 127.0.0.1
+only, `BearerTokenFilter` admits only requests that present the token from the
+user's settings directory (`ConfigPaths`, created on first start, readable by
+the user alone), and the SDK's header validator refuses `Host` names other than
+the loopback ones (DNS rebinding) and any request with an `Origin` (web pages).
+A client disconnect does not interrupt a tool call over HTTP; the SDK's servlet
+transport lets the handler finish and drops its result. On Windows the socket
+is bound without address reuse, which there would let another process bind the
+same port.
+
 ## Package Boundaries
 
 Production code lives below `dev.mcdevmcp`:
@@ -47,7 +60,7 @@ Production code lives below `dev.mcdevmcp`:
 | Package              | Responsibility                                                 |
 |----------------------|----------------------------------------------------------------|
 | `app`                | CLI commands, startup, and analysis orchestration.             |
-| `mcp`                | SDK adapter, STDIO server, tool catalog, and resource catalog. |
+| `mcp`                | SDK adapter, STDIO/HTTP servers, tool and resource catalogs.   |
 | `tools.statictool`   | Source, hierarchy, version, and reference tools.               |
 | `tools.runtime`      | DebugBridge-backed live-game tools.                            |
 | `analysis.index`     | Javac-based source indexing and typed index models.            |

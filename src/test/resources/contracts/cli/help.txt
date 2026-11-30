@@ -7,8 +7,7 @@ Options:
   -h, --help           display help for command
 
 Commands:
-  serve                Start the MCP server over stdio (used by MCP clients, not
-                       humans)
+  serve [options]      Start the MCP server for MCP clients, over stdio or HTTP
   init [options]       Download, decompile, index Minecraft sources, and
                        generate callgraph
   callgraph [options]  Generate callgraph database for finding method references

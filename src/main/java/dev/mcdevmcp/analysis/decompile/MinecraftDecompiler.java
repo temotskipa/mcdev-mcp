@@ -115,7 +115,7 @@ public value class MinecraftDecompiler {
         }
 
         boolean hasClass = false;
-        try (JarFile jar = new JarFile(input.toFile(), true)) {
+        try (var jar = new JarFile(input.toFile(), true)) {
             var entries = jar.entries();
             while (entries.hasMoreElements()) {
                 checkCancelled(cancellation);

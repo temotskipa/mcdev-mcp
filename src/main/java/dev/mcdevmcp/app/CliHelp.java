@@ -15,9 +15,8 @@ final class CliHelp {
                                          -h, --help           display help for command
                                        
                                        Commands:
-                                         serve                Start the MCP server over stdio (used by MCP clients, not
-                                                              humans)
-                                         init [options]       Download, decompile, index Minecraft sources, and
+                                         serve [options]      Start the MCP server for MCP clients, over stdio or HTTP
+                                         init [options]     Download, decompile, index Minecraft sources, and
                                                               generate callgraph
                                          callgraph [options]  Generate callgraph database for finding method references
                                          rebuild [options]    Rebuild the symbol index from cached sources
@@ -28,10 +27,14 @@ final class CliHelp {
     private static final String SERVE = """
                                         Usage: mcdev-mcp serve [options]
                                         
-                                        Start the MCP server over stdio (used by MCP clients, not humans)
-                                        
+                                        Start the MCP server for MCP clients, over stdio or HTTP
+
                                         Options:
-                                          -h, --help  display help for command
+                                          --http         Serve over HTTP on 127.0.0.1, so several clients share one
+                                                         server; it names the token file clients authenticate with
+                                                         when it starts
+                                          --port <port>  HTTP port, 0 for any free port (default: 47320)
+                                          -h, --help     display help for command
                                         """;
     private static final String INIT = """
                                        Usage: mcdev-mcp init [options]

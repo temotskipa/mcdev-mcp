@@ -30,7 +30,7 @@ public final class JpmsSmokeMain {
         if (!"json-ok".equals(genericDecoded.value())) {
             throw new IllegalStateException("JPMS generic JSON conversion returned an unexpected value");
         }
-        StructuredToolResult<Payload> result = ToolResult.structured(decoded, "jpms-ok");
+        var result = ToolResult.structured(decoded, "jpms-ok");
         if (!mapper.writeValueAsString(result.structuredContent()).contains("jpms-ok")) {
             throw new IllegalStateException("JPMS structured result did not serialize its typed value");
         }

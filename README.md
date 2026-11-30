@@ -86,6 +86,45 @@ java --enable-preview -jar mcdev-mcp-3.0.0.jar clean --all
 
 Run `java --enable-preview -jar mcdev-mcp-3.0.0.jar --help` for the complete CLI.
 
+### Share one server between clients
+
+`serve` over STDIO starts a server for each client. To let every client share
+one server, its caches and its DebugBridge connection, start it over HTTP:
+
+```powershell
+java --enable-preview -jar mcdev-mcp-3.0.0.jar serve --http
+```
+
+It serves `http://127.0.0.1:47320/mcp` until stopped; `--port` picks another
+port, and `--port 0` any free one. It listens on 127.0.0.1 only, and refuses
+requests from web pages (`Origin`) and requests naming another host. Clients
+authenticate with a bearer token, which the first start writes to a file only
+your account can read:
+
+| System  | Token file                                                    |
+|---------|---------------------------------------------------------------|
+| Windows | `%LOCALAPPDATA%\mcdev-mcp\http-token`                         |
+| macOS   | `~/Library/Application Support/mcdev-mcp/http-token`          |
+| Linux   | `$XDG_CONFIG_HOME/mcdev-mcp/http-token` (`~/.config` default) |
+
+Configure each client with the URL and an `Authorization: Bearer <token>`
+header, for example in Claude Code:
+
+```json
+{
+  "mcpServers": {
+    "mcdev-mcp": {
+      "type": "http",
+      "url": "http://127.0.0.1:47320/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+Environment variables such as `MCDEV_RUN_COMMAND` apply to the server, so every
+client sees the same tools.
+
 ## Storage Migration
 
 The Java source index is one JSONL file that is rebuilt atomically and held in
