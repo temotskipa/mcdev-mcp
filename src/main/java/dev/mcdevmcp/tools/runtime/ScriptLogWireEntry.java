@@ -7,7 +7,7 @@ import java.util.Objects;
 
 value record ScriptLogWireEntry(String timestamp, boolean success, String code, boolean resultPresent, Object result, String output, String error, long duration_ms) {
     static ScriptLogWireEntry fromDomain(ScriptLogger.ScriptLogEntry entry) {
-        return new ScriptLogWireEntry(entry.timestamp().toString(), entry.success(), entry.code(), entry.resultPresent(), entry.result(), entry.output(), entry.error(), entry.duration().toMillis());
+        return new ScriptLogWireEntry(ScriptLogger.timestamp(entry.timestamp()),entry.success(), entry.code(), entry.resultPresent(), entry.result(), entry.output(), entry.error(), entry.duration().toMillis());
     }
 
     static ScriptLogWireEntry fromJson(Map<?, ?> values) {

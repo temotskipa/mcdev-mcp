@@ -12,6 +12,8 @@ import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BooleanSupplier;
@@ -29,6 +31,9 @@ final class ScriptLogger {
     private static final Pattern LINE_NUMBER = Pattern.compile("line (\\d+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern COLON_NUMBER = Pattern.compile(":\\d+:");
     private static final Pattern QUOTED_VALUE = Pattern.compile("'[^']+'");
+
+    // Milliseconds, always three digits: the form JavaScript's toISOString gave the 2.2.1 logs.
+    private static final DateTimeFormatter TIMESTAMP = new DateTimeFormatterBuilder().appendInstant(3).toFormatter(Locale.ROOT);
 
     private final Path logDirectory;
     private final Path allLog;
@@ -67,6 +72,10 @@ final class ScriptLogger {
         }
         Path data = environment.value("XDG_DATA_HOME").filter(value -> !value.isBlank()).map(Path::of).orElseGet(() -> home.resolve(".local").resolve("share"));
         return data.resolve("mcdev-mcp");
+    }
+
+    static String timestamp(Instant instant) {
+        return TIMESTAMP.format(instant);
     }
 
     private static String normalizeError(String error) {

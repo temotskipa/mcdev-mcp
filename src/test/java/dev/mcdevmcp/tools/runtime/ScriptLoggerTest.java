@@ -111,7 +111,18 @@ class ScriptLoggerTest {
         logger.logCompleted(true, "return 1", true, 1, null, null, Duration.ofMillis(4));
         logger.logFailed("bad", "boom", Duration.ofMillis(5));
         List<String> lines = Files.readAllLines(logger.allLogPath());
-        assertTrue(lines.stream().allMatch(line -> line.contains(timestamp.toString())));
+        assertTrue(lines.stream().allMatch(line -> line.contains("\"timestamp\":\"2026-09-03T00:00:00.000Z\"")));
+    }
+
+    @Test
+    void writesAndShowsTimestampsToTheMillisecondLikeTheNodeRelease(@TempDir Path temporary) throws Exception {
+        var logger = new ScriptLogger(temporary, MAPPER, ignored -> {
+        }, () -> false, InstantSource.fixed(Instant.parse("2026-12-01T15:27:33.716111400Z")));
+        logger.logFailed("return player.missing", "boom", Duration.ofMillis(16));
+
+        assertTrue(Files.readString(logger.errorsLogPath()).startsWith("{\"timestamp\":\"2026-12-01T15:27:33.716Z\","));
+        assertEquals("2026-12-01T15:27:33.716Z", ScriptLogger.timestamp(logger.recentErrors(1).getFirst().timestamp()));
+        assertEquals("2026-12-01T15:27:33.716Z", ScriptLogger.timestamp(logger.errorStats().getFirst().lastSeen()));
     }
 
     @Test

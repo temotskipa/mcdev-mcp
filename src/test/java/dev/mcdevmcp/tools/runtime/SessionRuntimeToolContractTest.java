@@ -346,7 +346,7 @@ class SessionRuntimeToolContractTest {
 
             assertEquals("2", contentText(result));
             assertTrue(Files.readString(logger.allLogPath()).contains("\"duration_ms\":1250"));
-            assertTrue(Files.readString(logger.allLogPath()).contains(timestamp.toString()));
+            assertTrue(Files.readString(logger.allLogPath()).contains("\"timestamp\":\"2026-09-03T00:00:00.000Z\""));
         }
     }
 
@@ -366,12 +366,12 @@ class SessionRuntimeToolContractTest {
 
         CountingMcpJsonMapper errorsMapper = new CountingMcpJsonMapper(MAPPER);
         ToolResult<?> errors = binding.invoke(errorsMapper, Map.of("mode", "errors", "limit", 20), Cancellation.none()).toCompletableFuture().get(5, TimeUnit.SECONDS);
-        assertExactText("Recent Script Errors (1 entries):\n\n---\n**2026-09-03T00:00:00Z** (12ms)\nError: boom\n```groovy\nreturn 1\n```\n\n", errors);
+        assertExactText("Recent Script Errors (1 entries):\n\n---\n**2026-09-03T00:00:00.000Z** (12ms)\nError: boom\n```groovy\nreturn 1\n```\n\n", errors);
         assertEquals(1, errorsMapper.convertValueCalls());
 
         CountingMcpJsonMapper statsMapper = new CountingMcpJsonMapper(MAPPER);
         ToolResult<?> stats = binding.invoke(statsMapper, Map.of("mode", "stats", "limit", 20), Cancellation.none()).toCompletableFuture().get(5, TimeUnit.SECONDS);
-        assertExactText("Error Statistics (1 distinct error types):\n\n## boom\n   Count: 1 | Last seen: 2026-09-03T00:00:00Z\n   Example script:\n   ```groovy\n   return 1\n   ```\n\n", stats);
+        assertExactText("Error Statistics (1 distinct error types):\n\n## boom\n   Count: 1 | Last seen: 2026-09-03T00:00:00.000Z\n   Example script:\n   ```groovy\n   return 1\n   ```\n\n", stats);
         assertEquals(1, statsMapper.convertValueCalls());
 
         CountingMcpJsonMapper pathsMapper = new CountingMcpJsonMapper(MAPPER);
