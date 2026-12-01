@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -35,6 +36,17 @@ class AccessTokenTest {
         try (var left = Files.list(file.getParent())) {
             assertEquals(List.of(file), left.toList(), "the staged file must not be left behind");
         }
+    }
+
+    @Test
+    void readsATokenWithoutCreatingOne() throws IOException {
+        Path file = temporaryDirectory.resolve("http-token");
+
+        assertEquals(Optional.empty(), AccessToken.read(file));
+        assertFalse(Files.exists(file));
+
+        Files.writeString(file, VALUE + System.lineSeparator(), StandardCharsets.US_ASCII);
+        assertTrue(AccessToken.read(file).orElseThrow().authorizes(List.of(AccessToken.of(VALUE).authorization())));
     }
 
     @Test

@@ -10,6 +10,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
@@ -37,6 +38,19 @@ public value class AccessToken {
         if (Files.notExists(file)) {
             create(file);
         }
+        return parse(file);
+    }
+
+    /**
+     * Reads the token without creating one: a client of a running server needs the token that server holds,
+     * and a new one would not be it.
+     */
+    public static Optional<AccessToken> read(Path file) throws IOException {
+        Objects.requireNonNull(file, "file");
+        return Files.exists(file) ? Optional.of(parse(file)) : Optional.empty();
+    }
+
+    private static AccessToken parse(Path file) throws IOException {
         String value = Files.readString(file, StandardCharsets.US_ASCII).strip();
         if (!FORMAT.matcher(value).matches()) {
             throw new IOException("The HTTP access token in " + file + " is malformed; delete the file to create a new token, then update the clients that use it");
@@ -88,6 +102,13 @@ public value class AccessToken {
         }
         byte[] presented = header.substring(space + 1).strip().getBytes(StandardCharsets.US_ASCII);
         return MessageDigest.isEqual(secret, presented);
+    }
+
+    /**
+     * The {@code Authorization} header value that presents this token.
+     */
+    String authorization() {
+        return "Bearer " + new String(secret, StandardCharsets.US_ASCII);
     }
 
     @Override

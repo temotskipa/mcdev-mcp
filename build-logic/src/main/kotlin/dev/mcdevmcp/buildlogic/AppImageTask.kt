@@ -46,6 +46,28 @@ abstract class AppImageTask @Inject constructor(
     @get:Input
     abstract val javaOptions: ListProperty<String>
 
+    /** The publisher the launchers name in their file properties. */
+    @get:Input
+    abstract val vendor: Property<String>
+
+    @get:Input
+    abstract val applicationDescription: Property<String>
+
+    /**
+     * On Windows, a second launcher without a console that runs [backgroundArguments] when started without
+     * arguments: the server an installer starts at logon, where a console launcher would open a window.
+     */
+    @get:Input
+    @get:Optional
+    abstract val backgroundLauncher: Property<String>
+
+    @get:Input
+    abstract val backgroundArguments: ListProperty<String>
+
+    @get:Input
+    @get:Optional
+    abstract val backgroundDescription: Property<String>
+
     /** The directory that receives the image; the image itself is named after the application. */
     @get:OutputDirectory
     abstract val destination: DirectoryProperty
@@ -71,12 +93,26 @@ abstract class AppImageTask @Inject constructor(
             "--main-jar", mainJar.get().asFile.name,
             "--main-class", mainClass.get(),
             "--runtime-image", runtimeImage.get().asFile.absolutePath,
+            "--vendor", vendor.get(),
+            "--description", applicationDescription.get(),
             "--dest", staged.toAbsolutePath().toString()
         )
         javaOptions.get().forEach { option -> arguments += listOf("--java-options", option) }
         if (PackagingTools.windows) {
             // Without a console launcher the server has no standard streams to speak MCP over.
             arguments += "--win-console"
+            if (backgroundLauncher.isPresent) {
+                // An added launcher keeps the main launcher's settings except those its properties name.
+                val properties = temporary.resolve("${backgroundLauncher.get()}.properties")
+                Files.writeString(
+                    properties, listOfNotNull(
+                        "win-console=false",
+                        "arguments=${backgroundArguments.get().joinToString(" ")}",
+                        backgroundDescription.orNull?.let { description -> "description=$description" }
+                    ).joinToString("\n", postfix = "\n")
+                )
+                arguments += listOf("--add-launcher", "${backgroundLauncher.get()}=${properties.toAbsolutePath()}")
+            }
         }
         execOperations.exec { commandLine(arguments) }
         replace(output, staged, previous)

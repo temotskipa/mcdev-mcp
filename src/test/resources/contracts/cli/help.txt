@@ -8,6 +8,7 @@ Options:
 
 Commands:
   serve [options]      Start the MCP server for MCP clients, over stdio or HTTP
+  stop                 Stop the HTTP server that serve --http started
   init [options]       Download, decompile, index Minecraft sources, and
                        generate callgraph
   callgraph [options]  Generate callgraph database for finding method references

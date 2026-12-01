@@ -95,17 +95,24 @@ one server, its caches and its DebugBridge connection, start it over HTTP:
 java --enable-preview -jar mcdev-mcp-3.0.0.jar serve --http
 ```
 
-It serves `http://127.0.0.1:47320/mcp` until stopped; `--port` picks another
-port, and `--port 0` any free one. It listens on 127.0.0.1 only, and refuses
-requests from web pages (`Origin`) and requests naming another host. Clients
-authenticate with a bearer token, which the first start writes to a file only
-your account can read:
+It serves `http://127.0.0.1:47320/mcp` until `mcdev-mcp stop` stops it;
+`--port` picks another port, and `--port 0` any free one. It listens on
+127.0.0.1 only, and refuses requests from web pages (`Origin`) and requests
+naming another host. Clients authenticate with a bearer token, which the first
+start writes to the file `http-token`, readable by your account only, in your
+settings directory:
 
-| System  | Token file                                                    |
-|---------|---------------------------------------------------------------|
-| Windows | `%LOCALAPPDATA%\mcdev-mcp\http-token`                         |
-| macOS   | `~/Library/Application Support/mcdev-mcp/http-token`          |
-| Linux   | `$XDG_CONFIG_HOME/mcdev-mcp/http-token` (`~/.config` default) |
+| System  | Settings directory                                     |
+|---------|--------------------------------------------------------|
+| Windows | `%LOCALAPPDATA%\mcdev-mcp`                             |
+| macOS   | `~/Library/Application Support/mcdev-mcp`              |
+| Linux   | `$XDG_CONFIG_HOME/mcdev-mcp` (`~/.config` by default)  |
+
+Beside the token, the server records its process and endpoint in
+`http-server.json` while it runs, and writes when it served and stopped, and
+why it could not start, to `http-server.log`. One HTTP server runs per user: a
+second `serve --http` refuses while one runs. `stop` asks the server to stop,
+ends it if it does not, and returns once it has.
 
 Configure each client with the URL and an `Authorization: Bearer <token>`
 header, for example in Claude Code:
@@ -123,7 +130,8 @@ header, for example in Claude Code:
 ```
 
 Environment variables such as `MCDEV_RUN_COMMAND` apply to the server, so every
-client sees the same tools.
+client sees the same tools. A server the Windows installer starts takes them
+from your user environment variables.
 
 ## Storage Migration
 
@@ -208,6 +216,37 @@ The launcher is `mcdev-mcp/bin/mcdev-mcp` on Linux and
 records a startup cache next to the JAR in the background; later sessions start
 from it and answer about three times sooner. CI and the release workflow build
 and exercise the image and the bundle on Linux, Windows and macOS.
+
+On Windows the image has a second launcher, `mcdev-mcp-server.exe`, which has
+no console window and runs `serve --http` when started without arguments.
+
+### Windows installer
+
+```powershell
+.\gradlew.bat windowsInstaller --console=plain
+```
+
+This builds `build/distributions/mcdev-mcp-<version>-windows-x64.msi` from the
+application image. It needs WiX Toolset 4 or newer, which jpackage finds on the
+`PATH` or in `~/.dotnet/tools` (`dotnet tool install --global wix`). The
+installer:
+
+- installs for the current user, without administrator rights, in
+  `%LOCALAPPDATA%\Programs\mcdev-mcp`, and puts that folder on the user's
+  `PATH`, so a new terminal runs `mcdev-mcp`;
+- starts the shared HTTP server right after installing and at every logon,
+  through `mcdev-mcp-server.exe`, which Windows lists under Settings > Apps >
+  Startup;
+- stops that server before an upgrade or uninstall replaces its files. A newer
+  version installs over an older one. An installer of the version already
+  installed does not; uninstall first.
+
+Uninstalling leaves the token, the server log and the Minecraft cache in
+`%LOCALAPPDATA%\mcdev-mcp`. If you already run `serve --http` yourself, the
+installed server does not start beside it: run `mcdev-mcp stop`, then
+`mcdev-mcp-server`, or log off and on. Point
+clients at the server as in
+[Share one server between clients](#share-one-server-between-clients).
 
 See [Architecture](docs/ARCHITECTURE.md), [multi-version storage](docs/MULTIVER.md),
 and [Vineflower integration](docs/VF.md) for implementation details.

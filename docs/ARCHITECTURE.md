@@ -7,7 +7,7 @@ the human-facing CLI and the MCP server, over STDIO or over HTTP:
 
 ```text
 MCP client (STDIO: one client per process; HTTP: any number of clients)
-  -> java -jar mcdev-mcp-<version>.jar serve [--http]
+  -> java -jar mcdev-mcp-<version>.jar serve [--http]   (stop ends an HTTP server)
      -> official MCP Java SDK (stateless 2026-07-28 server)
      -> typed tool and resource catalogs
      -> static-analysis services
@@ -52,6 +52,18 @@ A client disconnect does not interrupt a tool call over HTTP; the SDK's servlet
 transport lets the handler finish and drops its result. On Windows the socket
 is bound without address reuse, which there would let another process bind the
 same port.
+
+One HTTP server runs per user. While it serves, `HttpServerRecord` in the
+settings directory names its process, that process's start time (a process
+number alone may be reused), the packaged launcher that runs it, if any, and
+its endpoint; a second `serve --http` refuses while that process lives. Beside
+the MCP endpoint the server answers one path, `/shutdown`, behind the same
+token and header checks. `mcdev-mcp stop` posts to it and waits until the
+server and its launcher have ended, and ends the server itself if it does not
+stop when asked; an installer relies on that before it replaces the files they
+ran from. The server's start, stop and failure to start go to a log in the
+settings directory as well, because the Windows installer starts it without a
+console.
 
 ## Package Boundaries
 
@@ -178,6 +190,18 @@ The task builds the image aside and renames it into place. Windows refuses to
 rename a directory a running server holds files in, so that build fails and the
 old image stays whole; deleting it first would remove only the unlocked files
 and leave the server unable to start again.
+
+On Windows the image carries a second launcher, `mcdev-mcp-server.exe`, built
+without a console and with `serve --http` as its default arguments. The
+`windowsInstaller` task wraps the image in a per-user MSI. jpackage builds it
+from `packaging/windows/main.wxs` in place of its own template: the template of
+JDK 28 in WiX v4 syntax, which jpackage passes to WiX unconverted, plus a
+logon-start entry for that launcher, the installation folder on the user's
+`PATH`, removal of the startup cache, and two custom actions. One runs
+`mcdev-mcp-server stop` before files are validated whenever the product is
+already installed; an upgrade removes the older product first, so the older
+installer's own action stops the older server. The other starts the server
+once installing ends.
 
 The `mcpbBundle` task packs that image as an MCPB bundle. The bundle's manifest
 is the one generated for the operating system it is built on: a `binary` server

@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -31,6 +32,9 @@ final class AppImageSmokeMain {
 
         var sessions = PackagedLauncher.coldThenCached(work, image, List.of(launcher.toString(), "serve"), Map.of());
         System.out.printf("Application image answered server/discover after %d ms without a startup cache and %d ms with one.%n", sessions.cold().answeredMillis(), sessions.cached().answeredMillis());
+        if (System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win")) {
+            BackgroundServerSmoke.run(work, image);
+        }
     }
 
     private static Path launcher(Path image) {

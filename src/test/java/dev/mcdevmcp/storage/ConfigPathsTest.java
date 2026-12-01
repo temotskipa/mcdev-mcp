@@ -21,4 +21,12 @@ class ConfigPathsTest {
         assertEquals(windowsToken, ConfigPaths.forEnvironment("Windows 11", Map.of("LOCALAPPDATA", "C:/Users/alex/AppData/Local"), windowsHome).httpToken());
         assertEquals(windowsToken, ConfigPaths.forEnvironment("Windows 11", Map.of(), windowsHome).httpToken());
     }
+
+    @Test
+    void keepsTheServerRecordAndLogBesideTheToken() {
+        ConfigPaths paths = ConfigPaths.forEnvironment("Windows 11", Map.of(), Path.of("C:/Users/alex"));
+
+        assertEquals(Path.of("C:/Users/alex/AppData/Local/mcdev-mcp/http-server.json"), paths.httpServer());
+        assertEquals(Path.of("C:/Users/alex/AppData/Local/mcdev-mcp/http-server.log"), paths.httpServerLog());
+    }
 }

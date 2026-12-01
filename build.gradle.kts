@@ -6,6 +6,7 @@ import dev.mcdevmcp.buildlogic.McpbBundleTask
 import dev.mcdevmcp.buildlogic.PackagingTools
 import dev.mcdevmcp.buildlogic.RuntimeImageTask
 import dev.mcdevmcp.buildlogic.Sha256FileTask
+import dev.mcdevmcp.buildlogic.WindowsInstallerTask
 import java.nio.file.FileSystems
 
 plugins {
@@ -197,6 +198,8 @@ val packagingJdkHome = javaToolchains.launcherFor {
     languageVersion.set(JavaLanguageVersion.of(providers.gradleProperty("javaFeature").get().toInt()))
 }.map { launcher -> launcher.metadata.installationPath.asFile.absolutePath }
 val bundleVersion = applicationVersion
+val packageVendor = "mcdev-mcp contributors"
+val packageDescription = "MCP server for Minecraft mod development"
 // CI packages the JAR and manifests that were built and tested once instead of producing its own per platform.
 val prebuiltRelease = providers.gradleProperty("prebuiltRelease").orNull?.let { directory -> layout.projectDirectory.dir(directory) }
 
@@ -232,7 +235,28 @@ val appImage = tasks.register<AppImageTask>("appImage") {
             $$"-XX:AOTCache=$APPDIR$${FileSystems.getDefault().separator}mcdev-mcp.aot"
         )
     )
+    vendor.set(packageVendor)
+    applicationDescription.set(packageDescription)
+    // The Windows installer starts this launcher at logon, where a console launcher would open a window.
+    backgroundLauncher.set("mcdev-mcp-server")
+    backgroundArguments.set(listOf("serve", "--http"))
+    backgroundDescription.set("mcdev-mcp HTTP server")
     destination.set(layout.buildDirectory.dir("packaging/image"))
+}
+
+tasks.register<WindowsInstallerTask>("windowsInstaller") {
+    group = "distribution"
+    description = "Builds the per-user Windows installer, which also runs the shared HTTP server at logon."
+    jdkHome.set(packagingJdkHome)
+    image.set(appImage.flatMap { task -> task.destination })
+    applicationName.set("mcdev-mcp")
+    applicationVersion.set(bundleVersion)
+    vendor.set(packageVendor)
+    applicationDescription.set(packageDescription)
+    // Identifies mcdev-mcp to Windows Installer across versions; a different code installs beside, not over.
+    upgradeCode.set("ea2b13c9-adb8-426e-8b9f-583f10e506e9")
+    resources.set(layout.projectDirectory.dir("packaging/windows"))
+    installer.set(layout.buildDirectory.file("distributions/mcdev-mcp-$bundleVersion-${PackagingTools.platform}.msi"))
 }
 
 tasks.register<Zip>("appImageZip") {

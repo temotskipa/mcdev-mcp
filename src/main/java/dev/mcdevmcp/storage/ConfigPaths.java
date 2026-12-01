@@ -39,4 +39,20 @@ public value record ConfigPaths(Path configRoot) {
     public Path httpToken() {
         return configRoot.resolve("http-token");
     }
+
+    /**
+     * Where a running HTTP server records its process and endpoint, so that {@code stop} and a second
+     * {@code serve --http} can find it.
+     */
+    public Path httpServer() {
+        return configRoot.resolve("http-server.json");
+    }
+
+    /**
+     * The HTTP server's log: when it served and stopped, and why it could not start. A server started at
+     * logon has no console, so this is the only place its messages reach.
+     */
+    public Path httpServerLog() {
+        return configRoot.resolve("http-server.log");
+    }
 }

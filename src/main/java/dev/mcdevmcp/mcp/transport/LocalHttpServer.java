@@ -5,6 +5,7 @@ import io.modelcontextprotocol.modern.server.McpServer;
 import io.modelcontextprotocol.modern.server.transport.HttpServletMcpTransport;
 import io.modelcontextprotocol.server.transport.DefaultServerTransportSecurityValidator;
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletResponse;
 import org.eclipse.jetty.ee11.servlet.FilterHolder;
 import org.eclipse.jetty.ee11.servlet.ServletContextHandler;
 import org.eclipse.jetty.ee11.servlet.ServletHolder;
@@ -18,6 +19,9 @@ import org.eclipse.jetty.util.thread.QueuedThreadPool;
 import java.io.IOException;
 import java.net.BindException;
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.EnumSet;
 import java.util.List;
@@ -32,10 +36,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <p>
  * Only the user's own clients get in: the socket listens on 127.0.0.1 alone, every request must present the
  * access token, a {@code Host} header naming another host is refused (DNS rebinding) and so is any request a
- * browser sends from a web page ({@code Origin}).
+ * browser sends from a web page ({@code Origin}). The same holds for the one path beside the MCP endpoint,
+ * which stops the server for {@code mcdev-mcp stop}.
  */
 public value class LocalHttpServer implements AutoCloseable {
     static final String ENDPOINT = "/mcp";
+    static final String SHUTDOWN = "/shutdown";
     private static final String LOOPBACK = "127.0.0.1";
     private static final Duration STOP_TIMEOUT = Duration.ofSeconds(10);
 
@@ -58,7 +64,8 @@ public value class LocalHttpServer implements AutoCloseable {
      * Binds the port and starts answering. Port 0 picks a free port; {@link #endpoint()} names the one bound.
      */
     static LocalHttpServer start(McpServer server, McpJsonMapper mapper, int port, AccessToken token, ExecutorService blockingExecutor, AutoCloseable ownedRuntime) throws IOException {
-        var transport = HttpServletMcpTransport.builder(server).jsonMapper(mapper).endpoint(ENDPOINT).httpHeaderValidator(DefaultServerTransportSecurityValidator.builder().allowedHosts(List.of(LOOPBACK + ":*", "localhost:*")).build()).build();
+        var validator = DefaultServerTransportSecurityValidator.builder().allowedHosts(List.of(LOOPBACK + ":*", "localhost:*")).build();
+        var transport = HttpServletMcpTransport.builder(server).jsonMapper(mapper).endpoint(ENDPOINT).httpHeaderValidator(validator).build();
 
         var threads = new QueuedThreadPool();
         threads.setName("mcdev-http");
@@ -84,6 +91,7 @@ public value class LocalHttpServer implements AutoCloseable {
         var servlet = new ServletHolder("mcp", transport);
         servlet.setAsyncSupported(true);
         context.addServlet(servlet, ENDPOINT);
+        context.addServlet(new ServletHolder("shutdown", new ShutdownServlet(validator, () -> stopAfterAnswering(jetty))), SHUTDOWN);
         jetty.setHandler(context);
 
         try {
@@ -106,12 +114,39 @@ public value class LocalHttpServer implements AutoCloseable {
         }
     }
 
+    /**
+     * Stops answering on another thread, since a stop from the request's own thread would wait for that
+     * request to end. Whoever waits in {@link #awaitStopped()} then closes the rest.
+     */
+    private static void stopAfterAnswering(Server jetty) {
+        Thread.ofPlatform().name("mcdev-http-stop").start(() -> {
+            try {
+                jetty.stop();
+            } catch (Exception _) {
+                // close() stops the server again and reports what fails.
+            }
+        });
+    }
+
+    /**
+     * Asks the server whose MCP endpoint this is to stop, presenting the token it accepts. Returns whether it
+     * agreed; it stops once it has answered.
+     */
+    public static boolean requestShutdown(URI endpoint, AccessToken token, Duration timeout) throws InterruptedException {
+        var request = HttpRequest.newBuilder(endpoint.resolve(SHUTDOWN)).timeout(timeout).header("Authorization", token.authorization()).POST(HttpRequest.BodyPublishers.noBody()).build();
+        try (var client = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).connectTimeout(timeout).build()) {
+            return client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode() == HttpServletResponse.SC_ACCEPTED;
+        } catch (IOException _) {
+            return false;
+        }
+    }
+
     public URI endpoint() {
         return endpoint;
     }
 
     /**
-     * Blocks until the server has stopped.
+     * Blocks until the server has stopped, by {@link #close()} or at a client's request.
      */
     public void awaitStopped() throws InterruptedException {
         jetty.join();

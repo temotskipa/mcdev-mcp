@@ -2,6 +2,7 @@ package dev.mcdevmcp.app;
 
 import dev.mcdevmcp.mcp.McpServerFactory;
 import dev.mcdevmcp.mcp.transport.AccessToken;
+import dev.mcdevmcp.mcp.transport.HttpServerRecord;
 import dev.mcdevmcp.storage.ConfigPaths;
 import dev.mcdevmcp.support.AppEnvironment;
 import dev.mcdevmcp.support.AppVersion;
@@ -11,8 +12,11 @@ import picocli.CommandLine.Option;
 import picocli.CommandLine.ParameterException;
 import picocli.CommandLine.Spec;
 
+import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Optional;
 import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Command(name = "serve", description = "Start the MCP server over stdio, or over HTTP to serve several clients at once")
 public final class ServeCommand implements Callable<Integer> {
@@ -26,6 +30,15 @@ public final class ServeCommand implements Callable<Integer> {
 
     @Spec
     private CommandSpec spec;
+
+    static ConfigPaths configPaths(AppEnvironment environment) {
+        return ConfigPaths.forEnvironment(System.getProperty("os.name"), environment.values(), Path.of(System.getProperty("user.home")));
+    }
+
+    private static String describe(Exception failure) {
+        String message = failure.getMessage();
+        return message == null || message.isBlank() ? failure.getClass().getSimpleName() : message;
+    }
 
     @Override
     public Integer call() throws Exception {
@@ -53,17 +66,48 @@ public final class ServeCommand implements Callable<Integer> {
 
     private int serveHttp(int chosen) throws Exception {
         AppEnvironment environment = AppEnvironment.system();
-        Path tokenFile = ConfigPaths.forEnvironment(System.getProperty("os.name"), environment.values(), Path.of(System.getProperty("user.home"))).httpToken();
-        AccessToken token = AccessToken.loadOrCreate(tokenFile);
+        ConfigPaths config = configPaths(environment);
+        var log = new HttpServerLog(config.httpServerLog());
+        try {
+            return serveHttp(chosen, environment, config, log);
+        } catch (Exception failure) {
+            log.write("Could not serve MCP: " + describe(failure));
+            throw failure;
+        }
+    }
+
+    private int serveHttp(int chosen, AppEnvironment environment, ConfigPaths config, HttpServerLog log) throws Exception {
+        Path recordFile = config.httpServer();
+        Optional<HttpServerRecord> running = HttpServerRecord.running(recordFile);
+        if (running.isPresent()) {
+            throw new IOException("mcdev-mcp is already serving MCP at " + running.get().endpoint() + " (process " + running.get().pid() + "); stop it with mcdev-mcp stop first");
+        }
+        AccessToken token = AccessToken.loadOrCreate(config.httpToken());
         try (var factory = new McpServerFactory(environment);
              var server = factory.startHttp(chosen, token)) {
-            Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().name("mcdev-http-shutdown").unstarted(server::close));
+            var record = HttpServerRecord.ofCurrentProcess(server.endpoint(), AppVersion.current());
+            record.write(recordFile);
+            var finished = new AtomicBoolean();
+            Runnable finish = () -> {
+                if (finished.compareAndSet(false, true)) {
+                    record.deleteIfCurrent(recordFile);
+                    log.write("Stopped serving MCP at " + server.endpoint());
+                }
+            };
+            Runnable close = server::close;
+            Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().name("mcdev-http-shutdown").unstarted(() -> {
+                close.run();
+                finish.run();
+            }));
             StartupCache.refresh();
+            String serving = "mcdev-mcp " + AppVersion.current() + " is serving MCP at " + server.endpoint();
+            log.write(serving);
             var err = spec.commandLine().getErr();
-            err.println("mcdev-mcp " + AppVersion.current() + " is serving MCP at " + server.endpoint());
-            err.println("Clients authenticate with the bearer token in " + tokenFile);
+            err.println(serving);
+            err.println("Clients authenticate with the bearer token in " + config.httpToken());
             err.flush();
             server.awaitStopped();
+            finish.run();
             return 0;
         }
     }

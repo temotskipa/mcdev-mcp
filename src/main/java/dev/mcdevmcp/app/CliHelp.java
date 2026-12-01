@@ -4,7 +4,7 @@ import java.util.Arrays;
 import java.util.Set;
 
 final class CliHelp {
-    private static final Set<String> COMMANDS = Set.of("serve", "init", "callgraph", "rebuild", "status", "clean");
+    private static final Set<String> COMMANDS = Set.of("serve", "stop", "init", "callgraph", "rebuild", "status", "clean");
     private static final String ROOT = """
                                        Usage: mcdev-mcp [options] [command]
                                        
@@ -16,7 +16,8 @@ final class CliHelp {
                                        
                                        Commands:
                                          serve [options]      Start the MCP server for MCP clients, over stdio or HTTP
-                                         init [options]     Download, decompile, index Minecraft sources, and
+                                         stop                 Stop the HTTP server that serve --http started
+                                         init [options]       Download, decompile, index Minecraft sources, and
                                                               generate callgraph
                                          callgraph [options]  Generate callgraph database for finding method references
                                          rebuild [options]    Rebuild the symbol index from cached sources
@@ -28,7 +29,7 @@ final class CliHelp {
                                         Usage: mcdev-mcp serve [options]
                                         
                                         Start the MCP server for MCP clients, over stdio or HTTP
-
+                                        
                                         Options:
                                           --http         Serve over HTTP on 127.0.0.1, so several clients share one
                                                          server; it names the token file clients authenticate with
@@ -36,6 +37,15 @@ final class CliHelp {
                                           --port <port>  HTTP port, 0 for any free port (default: 47320)
                                           -h, --help     display help for command
                                         """;
+    private static final String STOP = """
+                                       Usage: mcdev-mcp stop [options]
+                                       
+                                       Stop the HTTP server that serve --http started, ending it if it does not
+                                       stop when asked
+                                       
+                                       Options:
+                                         -h, --help  display help for command
+                                       """;
     private static final String INIT = """
                                        Usage: mcdev-mcp init [options]
                                        
@@ -140,6 +150,7 @@ final class CliHelp {
     private static String commandHelp(String command) {
         return switch (command) {
             case "serve" -> SERVE;
+            case "stop" -> STOP;
             case "init" -> INIT;
             case "callgraph" -> CALLGRAPH;
             case "rebuild" -> REBUILD;

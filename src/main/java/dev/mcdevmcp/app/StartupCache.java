@@ -40,7 +40,7 @@ final class StartupCache {
     }
 
     static void refresh(Launch launch, TrainerStarter starter) throws IOException {
-        Optional<Path> configured = configuredCache(launch.jvmArguments());
+        var configured = configuredCache(launch.jvmArguments());
         if (configured.isEmpty()) {
             return;
         }

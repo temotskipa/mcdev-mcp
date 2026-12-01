@@ -15,11 +15,13 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -184,6 +186,28 @@ final class CliContractTest {
         assertEquals(0, result.exitCode());
         assertTrue(result.stdout().contains("--http         Serve over HTTP on 127.0.0.1"), result::stdout);
         assertTrue(result.stdout().contains("--port <port>  HTTP port, 0 for any free port (default: " + ServeCommand.DEFAULT_PORT + ")"), result::stdout);
+    }
+
+    @Test
+    void stopHelpSaysWhatItStops() {
+        CliResult result = execute(new RecordingOperations(temporaryDirectory), "stop", "--help");
+
+        assertEquals(0, result.exitCode());
+        assertTrue(result.stdout().startsWith("Usage: mcdev-mcp stop [options]"), result::stdout);
+        assertTrue(result.stdout().contains("Stop the HTTP server that serve --http started"), result::stdout);
+        assertEquals("", result.stderr());
+    }
+
+    @Test
+    void rootHelpMatchesTheRecordedContract() throws Exception {
+        String recorded;
+        try (var stream = Objects.requireNonNull(CliContractTest.class.getResourceAsStream("/contracts/cli/help.txt"), "help.txt")) {
+            recorded = new String(stream.readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n");
+        }
+
+        CliResult result = execute(new RecordingOperations(temporaryDirectory), "--help");
+
+        assertEquals(recorded, result.stdout().replace(System.lineSeparator(), "\n"));
     }
 
     @Test

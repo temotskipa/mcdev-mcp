@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The WiX source jpackage builds the mcdev-mcp installer from, in place of its own main.wxs. Outside the parts
+  marked "mcdev-mcp", it is the template of JDK 28's jpackage, written in WiX v4 syntax so that jpackage hands
+  it to WiX as it is. Keep those parts in step with the template of the JDK that builds the installer: run
+  jpackage with temp to see the one it uses.
+
+  mcdev-mcp adds:
+  - the HTTP server, run by the windowless mcdev-mcp-server launcher, starts at logon and right after an
+    install, repair or upgrade; Windows lists it under Settings > Apps > Startup, where it can be turned off;
+  - the installed server is stopped before files are checked, so an upgrade or uninstall never finds them in
+    use; a newer version is installed by removing the older one first, which runs the older installer's stop;
+  - the installation folder is on the user's PATH, so a new terminal runs mcdev-mcp;
+  - the startup cache the server records beside its JAR goes with the installation.
+  The access token, the server's record and log, and the cache of Minecraft sources stay: they are the user's.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+
+  <?ifdef JpIsSystemWide ?>
+    <?define JpInstallScope="perMachine"?>
+  <?else ?>
+    <?define JpInstallScope="perUser"?>
+  <?endif ?>
+
+  <?define JpProductLanguage=1033 ?>
+  <?define JpInstallerVersion=200 ?>
+  <?define JpCompressedMsi=yes ?>
+
+  <?include $(var.JpConfigDir)/overrides.wxi ?>
+
+  <?ifdef JpAllowUpgrades ?>
+    <?define JpUpgradeVersionOnlyDetectUpgrade="no"?>
+  <?else ?>
+    <?define JpUpgradeVersionOnlyDetectUpgrade="yes"?>
+  <?endif ?>
+  <?ifdef JpAllowDowngrades ?>
+    <?define JpUpgradeVersionOnlyDetectDowngrade="no"?>
+  <?else ?>
+    <?define JpUpgradeVersionOnlyDetectDowngrade="yes"?>
+  <?endif ?>
+
+  <Package Name="$(var.JpAppName)" Language="$(var.JpProductLanguage)" Version="$(var.JpAppVersion)" Manufacturer="$(var.JpAppVendor)" UpgradeCode="$(var.JpProductUpgradeCode)" InstallerVersion="$(var.JpInstallerVersion)" Compressed="$(var.JpCompressedMsi)" ProductCode="$(var.JpProductCode)" Scope="$(var.JpInstallScope)">
+    <SummaryInformation Manufacturer="$(var.JpAppVendor)" Description="$(var.JpAppDescription)"/>
+
+    <Media Id="1" Cabinet="Data.cab" EmbedCab="yes"/>
+
+    <Upgrade Id="$(var.JpProductUpgradeCode)">
+      <UpgradeVersion OnlyDetect="$(var.JpUpgradeVersionOnlyDetectUpgrade)" Property="JP_UPGRADABLE_FOUND" Maximum="$(var.JpAppVersion)" MigrateFeatures="yes" IncludeMaximum="$(var.JpUpgradeVersionOnlyDetectUpgrade)"/>
+      <UpgradeVersion OnlyDetect="$(var.JpUpgradeVersionOnlyDetectDowngrade)" Property="JP_DOWNGRADABLE_FOUND" Minimum="$(var.JpAppVersion)" MigrateFeatures="yes" IncludeMinimum="$(var.JpUpgradeVersionOnlyDetectDowngrade)"/>
+    </Upgrade>
+
+    <?ifndef JpAllowUpgrades ?>
+    <CustomAction Id="JpDisallowUpgrade" Error="!(loc.DisallowUpgradeErrorMessage)"/>
+    <?endif ?>
+    <?ifndef JpAllowDowngrades ?>
+    <CustomAction Id="JpDisallowDowngrade" Error="!(loc.DowngradeErrorMessage)"/>
+    <?endif ?>
+
+    <Binary Id="JpCaDll" SourceFile="msica.dll"/>
+
+    <CustomAction Id="JpFindRelatedProducts" BinaryRef="JpCaDll" DllEntry="FindRelatedProductsEx"/>
+
+    <Feature Id="DefaultFeature" Title="!(loc.MainFeatureTitle)" Level="1">
+      <ComponentGroupRef Id="Shortcuts"/>
+      <ComponentGroupRef Id="Files"/>
+      <ComponentGroupRef Id="FileAssociations"/>
+      <ComponentGroupRef Id="FragmentOsCondition"/>
+      <!-- mcdev-mcp -->
+      <ComponentGroupRef Id="McdevServer"/>
+    </Feature>
+
+    <CustomAction Id="JpSetARPINSTALLLOCATION" Property="ARPINSTALLLOCATION" Value="[INSTALLDIR]"/>
+    <CustomAction Id="JpSetARPCOMMENTS" Property="ARPCOMMENTS" Value="$(var.JpAppDescription)"/>
+    <CustomAction Id="JpSetARPCONTACT" Property="ARPCONTACT" Value="$(var.JpAppVendor)"/>
+    <CustomAction Id="JpSetARPSIZE" Property="ARPSIZE" Value="$(var.JpAppSizeKb)"/>
+
+    <?ifdef JpHelpURL ?>
+      <CustomAction Id="JpSetARPHELPLINK" Property="ARPHELPLINK" Value="$(var.JpHelpURL)"/>
+    <?endif ?>
+
+    <?ifdef JpAboutURL ?>
+      <CustomAction Id="JpSetARPURLINFOABOUT" Property="ARPURLINFOABOUT" Value="$(var.JpAboutURL)"/>
+    <?endif ?>
+
+    <?ifdef JpUpdateURL ?>
+      <CustomAction Id="JpSetARPURLUPDATEINFO" Property="ARPURLUPDATEINFO" Value="$(var.JpUpdateURL)"/>
+    <?endif ?>
+
+    <?ifdef JpIcon ?>
+    <Property Id="ARPPRODUCTICON" Value="JpARPPRODUCTICON"/>
+    <Icon Id="JpARPPRODUCTICON" SourceFile="$(var.JpIcon)"/>
+    <?endif ?>
+
+    <UIRef Id="JpUI"/>
+
+    <InstallExecuteSequence>
+      <Custom Action="JpSetARPINSTALLLOCATION" After="CostFinalize" Condition="Not Installed"/>
+      <Custom Action="JpSetARPCOMMENTS" After="CostFinalize" Condition="Not Installed"/>
+      <Custom Action="JpSetARPCONTACT" After="CostFinalize" Condition="Not Installed"/>
+      <Custom Action="JpSetARPSIZE" After="CostFinalize" Condition="Not Installed"/>
+      <?ifdef JpHelpURL ?>
+        <Custom Action="JpSetARPHELPLINK" After="CostFinalize" Condition="Not Installed"/>
+      <?endif ?>
+      <?ifdef JpAboutURL ?>
+        <Custom Action="JpSetARPURLINFOABOUT" After="CostFinalize" Condition="Not Installed"/>
+      <?endif ?>
+      <?ifdef JpUpdateURL ?>
+        <Custom Action="JpSetARPURLUPDATEINFO" After="CostFinalize" Condition="Not Installed"/>
+      <?endif ?>
+
+      <?ifndef JpAllowUpgrades ?>
+      <Custom Action="JpDisallowUpgrade" After="JpFindRelatedProducts" Condition="JP_UPGRADABLE_FOUND"/>
+      <?endif ?>
+      <?ifndef JpAllowDowngrades ?>
+      <Custom Action="JpDisallowDowngrade" After="JpFindRelatedProducts" Condition="JP_DOWNGRADABLE_FOUND"/>
+      <?endif ?>
+      <LaunchConditions Before="AppSearch"/>
+      <RemoveExistingProducts Before="CostInitialize"/>
+      <Custom Action="JpFindRelatedProducts" After="FindRelatedProducts"/>
+
+      <!-- mcdev-mcp: InstallValidate is where Windows Installer finds files in use. -->
+      <Custom Action="McdevStopServer" Before="InstallValidate" Condition="Installed"/>
+      <Custom Action="McdevStartServer" After="InstallFinalize" Condition="NOT (REMOVE~=&quot;ALL&quot;)"/>
+    </InstallExecuteSequence>
+
+    <InstallUISequence>
+      <Custom Action="JpFindRelatedProducts" After="FindRelatedProducts"/>
+    </InstallUISequence>
+
+  </Package>
+
+  <!-- mcdev-mcp -->
+  <Fragment>
+    <DirectoryRef Id="INSTALLDIR">
+      <Directory Id="McdevApplicationDir" Name="app"/>
+    </DirectoryRef>
+
+    <!-- A per-user component keeps its place in the user's registry hive. -->
+    <ComponentGroup Id="McdevServer" Directory="INSTALLDIR">
+      <Component Id="McdevLogonStart">
+        <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="mcdev-mcp" Type="string" Value="&quot;[INSTALLDIR]mcdev-mcp-server.exe&quot;" KeyPath="yes"/>
+      </Component>
+      <Component Id="McdevCommandPath">
+        <Environment Id="McdevCommandPath" Name="PATH" Value="[INSTALLDIR]" Part="last" Action="set" System="no" Permanent="no"/>
+        <RegistryValue Root="HKCU" Key="Software\mcdev-mcp\Installer" Name="CommandPath" Type="integer" Value="1" KeyPath="yes"/>
+      </Component>
+      <Component Id="McdevStartupCache" Directory="McdevApplicationDir">
+        <RemoveFile Id="McdevStartupCacheFiles" Name="mcdev-mcp.aot*" On="uninstall"/>
+        <RegistryValue Root="HKCU" Key="Software\mcdev-mcp\Installer" Name="StartupCache" Type="integer" Value="1" KeyPath="yes"/>
+      </Component>
+    </ComponentGroup>
+
+    <!-- Asks the installed server to stop and waits until it has; the exit code does not matter, since no running server is fine. -->
+    <CustomAction Id="McdevStopServer" Directory="INSTALLDIR" ExeCommand="&quot;[INSTALLDIR]mcdev-mcp-server.exe&quot; stop" Execute="immediate" Return="ignore"/>
+    <!-- Without arguments the launcher serves HTTP. It refuses to start beside a server the user already runs. -->
+    <CustomAction Id="McdevStartServer" Directory="INSTALLDIR" ExeCommand="&quot;[INSTALLDIR]mcdev-mcp-server.exe&quot;" Execute="immediate" Return="asyncNoWait"/>
+  </Fragment>
+</Wix>

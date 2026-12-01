@@ -1,6 +1,7 @@
 package dev.mcdevmcp.storage.model;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonCreator.Mode;
 import com.fasterxml.jackson.annotation.JsonValue;
 import dev.mcdevmcp.mcp.tool.api.ToolInputValidationException;
 
@@ -9,7 +10,7 @@ public value record MinecraftVersion(String value) {
         PortablePathComponent.requireValid(value, "Invalid Minecraft version path component: ");
     }
 
-    @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+    @JsonCreator(mode = Mode.DELEGATING)
     public static MinecraftVersion fromJson(String value) {
         if (value.isEmpty()) {
             return null;
